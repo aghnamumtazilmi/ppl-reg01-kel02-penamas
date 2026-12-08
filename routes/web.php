@@ -7,6 +7,7 @@ use App\Http\Controllers\PenerimaController;
 use App\Http\Controllers\PaketBantuanController;
 use App\Http\Controllers\StokBantuanController;
 use App\Http\Controllers\StokMutasiController;
+use App\Http\Controllers\DistribusiController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -87,8 +88,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/stok/mutasi/keluar', [StokMutasiController::class, 'createKeluar'])->name('stok-mutasi.create-keluar');
     Route::post('/stok/mutasi/keluar', [StokMutasiController::class, 'storeKeluar'])->name('stok-mutasi.store-keluar');
 
-    // 7. Rencana Distribusi (Placeholder Sprint 1)
-    Route::get('/distribusi', fn() => view('distribusi.index'))->name('penamas.distribusi.index');
+    // 7. Rencana Distribusi (F-07: Buat Rencana Pembagian Bantuan - Aghna Mumtaz Ilmi)
+    Route::get('/distribusi', [DistribusiController::class, 'index'])->name('penamas.distribusi.index');
+    Route::get('/distribusi/create', [DistribusiController::class, 'create'])->name('penamas.distribusi.create');
+    Route::post('/distribusi', [DistribusiController::class, 'store'])->name('penamas.distribusi.store');
+    Route::get('/distribusi/{distribusi}', [DistribusiController::class, 'show'])->name('penamas.distribusi.show');
 
     // 8. Penyaluran Bantuan (Sprint 2 Placeholder)
     Route::get('/penyaluran', fn() => view('penyaluran.index'))->name('penamas.penyaluran.index');
