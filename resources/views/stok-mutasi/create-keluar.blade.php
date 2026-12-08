@@ -68,25 +68,7 @@
                 @enderror
             </div>
 
-            <!-- 2. KATEGORI ALASAN PENGELUARAN -->
-            <div style="margin-bottom:20px;">
-                <label for="tipe_keluar" style="display:block; font-size:13px; font-weight:600; color:#18181b; margin-bottom:6px;">
-                    Kategori Alasan Pengeluaran <span style="color:#ef4444;">*</span>
-                </label>
-                <select name="tipe_keluar" id="tipe_keluar" required 
-                        style="width:100%; padding:10px 14px; border:1px solid {{ $errors->has('tipe_keluar') ? '#f87171' : '#e4e4e7' }}; border-radius:8px; font-size:13px; color:#18181b; background:#ffffff; outline:none; cursor:pointer;">
-                    <option value="Barang Rusak" {{ old('tipe_keluar') === 'Barang Rusak' ? 'selected' : '' }}>Barang Rusak / Kemasan Robek Fisik</option>
-                    <option value="Kadaluarsa" {{ old('tipe_keluar') === 'Kadaluarsa' ? 'selected' : '' }}>Kadaluarsa / Tak Layak Konsumsi</option>
-                    <option value="Penyusutan / Selisih Fisik" {{ old('tipe_keluar') === 'Penyusutan / Selisih Fisik' ? 'selected' : '' }}>Penyusutan / Selisih Fisik Timbangan</option>
-                    <option value="Distribusi Darurat / Khusus" {{ old('tipe_keluar') === 'Distribusi Darurat / Khusus' ? 'selected' : '' }}>Distribusi Tanggap Darurat Bencana</option>
-                    <option value="Lainnya" {{ old('tipe_keluar') === 'Lainnya' ? 'selected' : '' }}>Lainnya</option>
-                </select>
-                @error('tipe_keluar')
-                    <div style="font-size:11.5px; color:#dc2626; margin-top:4px;">{{ $message }}</div>
-                @enderror
-            </div>
-
-            <!-- 3. JUMLAH VOLUME KELUAR -->
+            <!-- 2. JUMLAH VOLUME KELUAR -->
             <div style="margin-bottom:20px;">
                 <label for="jumlah" style="display:block; font-size:13px; font-weight:600; color:#18181b; margin-bottom:6px;">
                     Jumlah Volume Barang Keluar <span style="color:#ef4444;">*</span>
@@ -104,7 +86,7 @@
                 @enderror
             </div>
 
-            <!-- 4. SIMULASI REAL-TIME PENGURANGAN STOK -->
+            <!-- 3. SIMULASI REAL-TIME PENGURANGAN STOK -->
             <div id="boxSimulasi" style="display:none; padding:16px 18px; border-radius:10px; background:#f9fafb; border:1px solid #e4e4e7; margin-bottom:20px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700; color:#52525b; margin-bottom:12px;">
                     <span style="display:flex; align-items:center; gap:6px;">
@@ -131,7 +113,7 @@
                 </div>
             </div>
 
-            <!-- 5. RINCIAN ALASAN PENGELUARAN -->
+            <!-- 4. RINCIAN ALASAN PENGELUARAN -->
             <div style="margin-bottom:24px;">
                 <label for="keterangan" style="display:block; font-size:13px; font-weight:600; color:#18181b; margin-bottom:6px;">
                     Rincian Alasan Pengeluaran Barang <span style="color:#ef4444;">*</span>
