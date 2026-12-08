@@ -17,7 +17,21 @@
         <p style="font-size: 12px; color: var(--text-3); margin-top: 3px;">Lengkapi data akun untuk memberikan hak akses ke dalam sistem.</p>
     </div>
 
-    <form method="POST" action="{{ route('users.store') }}">
+    @if ($errors->any())
+        <div class="alert alert-error" style="margin-bottom: 20px;">
+            <svg style="width:16px;height:16px;flex-shrink:0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <div>
+                <strong style="display:block; margin-bottom: 4px;">Peringatan Pendaftaran Akun:</strong>
+                <ul style="margin: 0; padding-left: 18px; font-size: 12px;">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        </div>
+    @endif
+
+    <form method="POST" action="{{ route('penamas.pengguna.store') }}" autocomplete="off">
         @csrf
 
         <!-- Nama Lengkap -->
@@ -31,6 +45,7 @@
                    value="{{ old('name') }}" 
                    placeholder="Contoh: Emanuel" 
                    required
+                   autocomplete="off"
                    class="form-input">
             @error('name')
                 <div class="form-error">{{ $message }}</div>
@@ -46,8 +61,9 @@
                    id="email" 
                    name="email" 
                    value="{{ old('email') }}" 
-                   placeholder="nama@penamas.test" 
+                   placeholder="Contoh: petugas@penamas.test" 
                    required
+                   autocomplete="off"
                    class="form-input">
             @error('email')
                 <div class="form-error">{{ $message }}</div>
@@ -80,6 +96,7 @@
                    name="password" 
                    placeholder="Minimal 8 karakter" 
                    required
+                   autocomplete="new-password"
                    class="form-input">
             @error('password')
                 <div class="form-error">{{ $message }}</div>
@@ -96,6 +113,7 @@
                    name="password_confirmation" 
                    placeholder="Ketik ulang kata sandi" 
                    required
+                   autocomplete="new-password"
                    class="form-input">
         </div>
 
