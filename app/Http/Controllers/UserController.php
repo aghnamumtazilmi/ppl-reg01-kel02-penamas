@@ -20,6 +20,16 @@ use Illuminate\View\View;
 class UserController extends Controller
 {
     /**
+     * Pastikan hanya Admin atau Pimpinan yang dapat mengakses pengelolaan pengguna.
+     */
+    private function ensureCanManage(): void
+    {
+        if (auth()->check() && ! auth()->user()->canManage()) {
+            abort(403, 'Hanya Admin dan Pimpinan yang memiliki akses ke pengelolaan pengguna.');
+        }
+    }
+
+    /**
      * Menampilkan daftar semua pengguna dengan fitur pencarian dan filter peran.
      *
      * Web Route: GET /users
@@ -27,6 +37,8 @@ class UserController extends Controller
      */
     public function index(Request $request): View|JsonResponse
     {
+        $this->ensureCanManage();
+
         $query = User::query();
 
         // Fitur Pencarian berdasarkan nama atau email
@@ -72,6 +84,8 @@ class UserController extends Controller
      */
     public function create(): View
     {
+        $this->ensureCanManage();
+
         return view('users.create');
     }
 
@@ -84,6 +98,8 @@ class UserController extends Controller
      */
     public function store(StoreUserRequest $request): RedirectResponse|JsonResponse
     {
+        $this->ensureCanManage();
+
         $validated = $request->validated();
 
         $user = User::create([
@@ -113,6 +129,8 @@ class UserController extends Controller
      */
     public function show(Request $request, User $user): RedirectResponse|JsonResponse
     {
+        $this->ensureCanManage();
+
         if ($request->expectsJson()) {
             return response()->json([
                 'success' => true,
@@ -131,6 +149,8 @@ class UserController extends Controller
      */
     public function edit(User $user): View
     {
+        $this->ensureCanManage();
+
         return view('users.edit', compact('user'));
     }
 
@@ -143,6 +163,8 @@ class UserController extends Controller
      */
     public function update(UpdateUserRequest $request, User $user): RedirectResponse|JsonResponse
     {
+        $this->ensureCanManage();
+
         $validated = $request->validated();
 
         $data = [
@@ -179,6 +201,8 @@ class UserController extends Controller
      */
     public function destroy(Request $request, User $user): RedirectResponse|JsonResponse
     {
+        $this->ensureCanManage();
+
         // 1. Proteksi: cegah pengguna menghapus akunnya sendiri yang sedang aktif login
         if (auth()->check() && auth()->id() === $user->id) {
             $msg = 'Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif digunakan.';
@@ -200,6 +224,23 @@ class UserController extends Controller
                     'success' => false,
                     'message' => $msg,
                 ], 403);
+            }
+
+            return redirect()->route('users.index')->with('error', $msg);
+        }
+
+        // 3. Proteksi: cegah hapus jika akun memiliki riwayat aktivitas/penugasan di database
+        if ($user->stokMutasi()->exists()
+            || $user->distribusiBuatan()->exists()
+            || $user->distribusiDisetujui()->exists()
+            || $user->penyaluran()->exists()
+            || $user->distribusiDitugaskan()->exists()) {
+            $msg = 'Akun pengguna tidak dapat dihapus karena masih memiliki riwayat aktivitas atau penugasan.';
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                ], 409);
             }
 
             return redirect()->route('users.index')->with('error', $msg);
