@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#eff6ff"/>
+      <stop offset="100%" stop-color="#fef3c7"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="640" fill="url(#bg2)"/>
+  <rect x="48" y="48" width="864" height="544" rx="24" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+  <rect x="88" y="88" width="210" height="36" rx="18" fill="#1d4ed8"/>
+  <text x="193" y="112" font-family="sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">BUKTI SERAH TERIMA #2</text>
+  <text x="88" y="176" font-family="sans-serif" font-size="34" font-weight="bold" fill="#18181b">Penyerahan Door-to-Door KPM Lansia</text>
+  <text x="88" y="214" font-family="sans-serif" font-size="20" fill="#52525b">Lokasi: Desa Sokaraja Kulon, Kec. Sokaraja, Kab. Banyumas</text>
+  <rect x="88" y="256" width="380" height="230" rx="16" fill="#eff6ff" stroke="#bfdbfe" stroke-width="2"/>
+  <circle cx="220" cy="340" r="42" fill="#1d4ed8" opacity="0.85"/>
+  <circle cx="340" cy="340" r="42" fill="#16a34a" opacity="0.85"/>
+  <rect x="165" y="395" width="230" height="54" rx="12" fill="#18181b"/>
+  <text x="280" y="428" font-family="sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">SERAH TERIMA KPM</text>
+  <rect x="500" y="256" width="372" height="230" rx="16" fill="#fffbeb" stroke="#fde68a" stroke-width="2"/>
+  <text x="530" y="302" font-family="sans-serif" font-size="20" font-weight="bold" fill="#b45309">Detail Realisasi Tahap 2</text>
+  <text x="530" y="342" font-family="sans-serif" font-size="17" fill="#3f3f46">Kode Jadwal : DIST-20261120-0002</text>
+  <text x="530" y="376" font-family="sans-serif" font-size="17" fill="#3f3f46">Petugas     : Hendra Kurniawan</text>
+  <text x="530" y="410" font-family="sans-serif" font-size="17" fill="#3f3f46">Diserahkan  : 25 Paket Sembako A</text>
+  <text x="530" y="444" font-family="sans-serif" font-size="17" fill="#3f3f46">Berita Acara: Selesai 100% Sesuai KPM</text>
+  <text x="88" y="544" font-family="monospace" font-size="16" fill="#71717a">DOKUMENTASI TERVERIFIKASI • PENAMAS KAB. BANYUMAS</text>
+</svg>

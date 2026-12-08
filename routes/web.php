@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PemantauanDistribusiController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\PenerimaController;
 use App\Http\Controllers\PaketBantuanController;
@@ -96,6 +97,10 @@ Route::middleware('auth')->group(function () {
     // 8. Penyaluran Bantuan (Sprint 2 Placeholder)
     Route::get('/penyaluran', fn() => view('penyaluran.index'))->name('penamas.penyaluran.index');
     Route::get('/daftar-penyaluran', fn() => redirect()->route('penamas.penyaluran.index'))->name('penyaluran.index');
+
+    // 8b. Pemantauan Status & Detail Penyaluran (F-12 / PBI-034, PBI-035, PBI-036 - PIC: Helmi Arif Zulfikar)
+    Route::get('/pemantauan-distribusi', [PemantauanDistribusiController::class, 'index'])->name('penamas.pemantauan-distribusi.index');
+    Route::get('/pemantauan-distribusi/{distribusi}', [PemantauanDistribusiController::class, 'show'])->name('penamas.pemantauan-distribusi.show');
 
     // 9. Laporan (Placeholder Sprint 1)
     Route::get('/laporan', fn() => view('laporan.index'))->name('penamas.laporan.index');
