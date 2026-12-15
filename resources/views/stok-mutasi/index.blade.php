@@ -7,11 +7,11 @@
     <div style="display:flex; gap:10px; align-items:center;">
         <a href="{{ route('stok-mutasi.create') }}" class="btn btn-primary" style="border-radius: 8px;">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-            <span>+ Catat Mutasi Masuk</span>
+            <span>Catat Mutasi Masuk</span>
         </a>
         <a href="{{ route('stok-mutasi.create-keluar') }}" class="btn btn-danger" style="border-radius: 8px;">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M20 12H4"/></svg>
-            <span>&minus; Catat Keluar Manual</span>
+            <span>Catat Keluar Manual</span>
         </a>
     </div>
 @endsection
@@ -32,10 +32,10 @@
     <!-- ── 4 KOTAK RINGKASAN STATISTIK ── -->
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px;">
         
-        <!-- Card 1: Transaksi Masuk -->
+        <!-- Card 1: Mutasi Masuk -->
         <div class="stat-card" style="border-radius: 14px;">
             <div class="stat-label">
-                <span>Transaksi Masuk</span>
+                <span>Mutasi Masuk</span>
                 <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 11l5-5m0 0l5 5m-5-5v12"/></svg>
             </div>
             <div class="stat-val">{{ number_format($stats['total_transaksi_masuk']) }}</div>
@@ -45,10 +45,10 @@
             </div>
         </div>
 
-        <!-- Card 2: Volume Total Masuk -->
+        <!-- Card 2: Total Volume Masuk -->
         <div class="stat-card" style="border-radius: 14px;">
             <div class="stat-label">
-                <span>Volume Total Masuk</span>
+                <span>Total Volume Masuk</span>
                 <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4v16m8-8H4"/></svg>
             </div>
             <div class="stat-val">{{ number_format($stats['total_volume_masuk']) }}</div>
@@ -58,23 +58,23 @@
             </div>
         </div>
 
-        <!-- Card 3: Transaksi Keluar -->
+        <!-- Card 3: Mutasi Keluar -->
         <div class="stat-card" style="border-radius: 14px;">
             <div class="stat-label">
-                <span>Transaksi Keluar</span>
+                <span>Mutasi Keluar</span>
                 <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 13l-5 5m0 0l-5-5m5 5V6"/></svg>
             </div>
             <div class="stat-val">{{ number_format($stats['total_transaksi_keluar']) }}</div>
             <div class="stat-footer">
-                <span>Rusak, susut &amp; bencana</span>
+                <span>Pengeluaran logistik</span>
                 <span class="stat-chip stat-chip-rose">Keluar</span>
             </div>
         </div>
 
-        <!-- Card 4: Komoditas Gudang -->
+        <!-- Card 4: Komoditas Pangan -->
         <div class="stat-card" style="border-radius: 14px;">
             <div class="stat-label">
-                <span>Komoditas Terdaftar</span>
+                <span>Komoditas Pangan</span>
                 <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
             </div>
             <div class="stat-val">{{ number_format($stats['total_komoditas']) }}</div>
@@ -173,11 +173,11 @@
                 <thead>
                     <tr>
                         <th>KOMODITAS PANGAN</th>
-                        <th style="text-align:center;">HAK AKSES / JENIS</th>
+                        <th style="text-align:center;">JENIS MUTASI</th>
                         <th style="text-align:right;">VOLUME / SALDO</th>
                         <th>KETERANGAN &amp; ALASAN</th>
                         <th>PETUGAS PENGINPUT</th>
-                        <th>TERDAFTAR PADA</th>
+                        <th>WAKTU PENCATATAN</th>
                     </tr>
                 </thead>
                 <tbody>

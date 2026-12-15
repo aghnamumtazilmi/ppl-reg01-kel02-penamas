@@ -175,7 +175,7 @@ class StokMutasiController extends Controller
     /**
      * [PBI-017] Memproses mutasi keluar manual & validasi pencegahan stok minus
      * Acceptance Criteria:
-     * 1. Admin memilih tipe keluar, mengisi jumlah barang, dan menulis alasan pengeluaran.
+     * 1. Admin memilih barang, mengisi jumlah keluar, dan menulis alasan pengeluaran.
      * 2. Sistem mencegah pengeluaran jika jumlah melebihi stok yang tersedia.
      */
     public function storeKeluar(Request $request)
@@ -184,11 +184,6 @@ class StokMutasiController extends Controller
             'stok_bantuan_id' => [
                 'required',
                 'exists:stok_bantuan,id',
-            ],
-            'tipe_keluar' => [
-                'required',
-                'string',
-                'in:Barang Rusak,Kadaluarsa,Penyusutan / Selisih Fisik,Distribusi Darurat / Khusus,Lainnya',
             ],
             'jumlah' => [
                 'required',
@@ -204,8 +199,6 @@ class StokMutasiController extends Controller
         ], [
             'stok_bantuan_id.required' => 'Nama komoditas barang wajib dipilih.',
             'stok_bantuan_id.exists'   => 'Komoditas barang tidak ditemukan dalam sistem.',
-            'tipe_keluar.required'     => 'Tipe pengeluaran barang wajib dipilih.',
-            'tipe_keluar.in'           => 'Pilihan tipe pengeluaran barang tidak valid.',
             'jumlah.required'          => 'Jumlah volume barang keluar wajib diisi.',
             'jumlah.integer'           => 'Jumlah keluar harus berupa bilangan bulat positif.',
             'jumlah.min'               => 'Jumlah keluar minimal 1 unit/satuan.',
@@ -229,7 +222,7 @@ class StokMutasiController extends Controller
             ?? User::where('role', 'admin')->first()?->id 
             ?? 1;
 
-        $keteranganFormat = "[{$validated['tipe_keluar']}] " . trim($validated['keterangan']);
+        $keteranganFormat = trim($validated['keterangan']);
 
         // Eksekusi atomik dalam transaksi database dengan pesimis row locking
         DB::transaction(function () use ($validated, $userId, $keteranganFormat, &$stok) {
@@ -251,8 +244,8 @@ class StokMutasiController extends Controller
             $stok = $stokTerkunci->fresh();
         });
 
-        $pesanSukses = "Mutasi keluar berhasil dicatat! Stok {$stok->nama_barang} berkurang -{$validated['jumlah']} {$stok->satuan} " .
-            "karena [{$validated['tipe_keluar']}]. (Sisa stok gudang saat ini: {$stok->jumlah} {$stok->satuan}).";
+        $pesanSukses = "Mutasi keluar berhasil dicatat! Stok {$stok->nama_barang} berkurang -{$validated['jumlah']} {$stok->satuan}. " .
+            "(Sisa stok gudang saat ini: {$stok->jumlah} {$stok->satuan}).";
 
         return redirect()->route('stok-mutasi.index')->with('success', $pesanSukses);
     }

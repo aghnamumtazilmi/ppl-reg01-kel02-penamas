@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DistribusiController;
+use App\Http\Controllers\PemantauanDistribusiController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\PenerimaController;
 use App\Http\Controllers\PenyaluranController;
@@ -109,6 +110,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/penyaluran/{distribusi}/realisasi', [PenyaluranController::class, 'storeRealisasi'])->name('penyaluran.realisasi.store');
     Route::post('/penyaluran/{distribusi}/upload-foto', [PenyaluranController::class, 'uploadFoto'])->name('penyaluran.foto.upload');
     Route::delete('/penyaluran/{distribusi}/hapus-foto', [PenyaluranController::class, 'deleteFoto'])->name('penyaluran.foto.delete');
+
+    // 8b. Pemantauan Status & Detail Penyaluran (F-12 / PBI-034, PBI-035, PBI-036 - PIC: Helmi Arif Zulfikar)
+    Route::get('/pemantauan-distribusi', [PemantauanDistribusiController::class, 'index'])->name('penamas.pemantauan-distribusi.index');
+    Route::get('/pemantauan-distribusi/{distribusi}', [PemantauanDistribusiController::class, 'show'])->name('penamas.pemantauan-distribusi.show');
 
     // 9. Laporan (Placeholder Sprint 1)
     Route::get('/laporan', fn() => view('laporan.index'))->name('penamas.laporan.index');
