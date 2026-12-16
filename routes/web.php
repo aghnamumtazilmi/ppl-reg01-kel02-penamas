@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LaporanController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -50,6 +51,6 @@ Route::middleware('auth')->group(function () {
     // 8. Penyaluran Bantuan (Placeholder - siap diisi PIC Penyaluran)
     Route::get('/penyaluran', fn() => view('penyaluran.index'))->name('penamas.penyaluran.index');
 
-    // 9. Laporan (Placeholder - siap diisi PIC Laporan)
-    Route::get('/laporan', fn() => view('laporan.index'))->name('penamas.laporan.index');
+    // 9. Laporan (F-11 - PIC: Edwin Salman Hakim)
+    Route::get('/laporan', [LaporanController::class, 'index'])->name('penamas.laporan.index');
 });
