@@ -2,7 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\Distribusi;
+use App\Models\PaketBantuan;
 use App\Models\Penerima;
+use App\Models\Penyaluran;
+use App\Models\StokBantuan;
+use App\Models\StokMutasi;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -122,6 +127,7 @@ class LaporanTest extends TestCase
         ]);
 
         $response = $this->actingAs($pimpinan)->get(route('penamas.laporan.index', [
+            'tab' => 'penerima',
             'kecamatan' => 'Sokaraja',
             'status' => 'aktif',
         ]));
@@ -129,5 +135,137 @@ class LaporanTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Warga Aktif Sokaraja');
         $response->assertDontSee('Warga Nonaktif Banyumas');
+    }
+
+    public function test_pbi_032_menampilkan_laporan_posisi_stok_gudang_dan_filter_kondisi(): void
+    {
+        $pimpinan = $this->createUser('pimpinan', 'pimpinan4@penamas.test');
+
+        $beras = StokBantuan::create([
+            'nama_barang' => 'Beras Medium',
+            'satuan' => 'kg',
+            'jumlah' => 250,
+        ]);
+        $garam = StokBantuan::create([
+            'nama_barang' => 'Garam Beryodium',
+            'satuan' => 'bungkus',
+            'jumlah' => 5,
+        ]);
+        StokBantuan::create([
+            'nama_barang' => 'Minyak Goreng',
+            'satuan' => 'liter',
+            'jumlah' => 0,
+        ]);
+
+        StokMutasi::create([
+            'stok_bantuan_id' => $beras->id,
+            'tipe' => 'masuk',
+            'jumlah' => 300,
+            'keterangan' => 'Pengadaan Dinsos',
+            'user_id' => $pimpinan->id,
+        ]);
+        StokMutasi::create([
+            'stok_bantuan_id' => $beras->id,
+            'tipe' => 'keluar',
+            'jumlah' => 50,
+            'keterangan' => 'Penyaluran tahap 1',
+            'user_id' => $pimpinan->id,
+        ]);
+        StokMutasi::create([
+            'stok_bantuan_id' => $garam->id,
+            'tipe' => 'masuk',
+            'jumlah' => 5,
+            'keterangan' => 'Stok awal',
+            'user_id' => $pimpinan->id,
+        ]);
+
+        $response = $this->actingAs($pimpinan)->get(route('penamas.laporan.index', ['tab' => 'stok']));
+
+        $response->assertStatus(200);
+        $response->assertSee('Laporan Posisi Saldo Stok Barang Gudang');
+        $response->assertSee('Beras Medium');
+        $response->assertSee('Garam Beryodium');
+        $response->assertSee('Minyak Goreng');
+        $response->assertSee('Tersedia');
+        $response->assertSee('Menipis');
+        $response->assertSee('Stok Habis');
+        $response->assertSee('Cetak Posisi Stok');
+
+        // Filter kondisi menipis hanya menampilkan Garam Beryodium
+        $filtered = $this->actingAs($pimpinan)->get(route('penamas.laporan.index', [
+            'tab' => 'stok',
+            'stok_kondisi' => 'menipis',
+        ]));
+
+        $filtered->assertStatus(200);
+        $filtered->assertSee('Garam Beryodium');
+        $filtered->assertDontSee('Beras Medium');
+        $filtered->assertDontSee('Minyak Goreng');
+    }
+
+    public function test_pbi_033_menyaring_laporan_distribusi_dan_penyaluran_berdasarkan_tanggal(): void
+    {
+        $pimpinan = $this->createUser('pimpinan', 'pimpinan5@penamas.test');
+        $petugas = $this->createUser('petugas', 'petugas5@penamas.test');
+
+        $paket = PaketBantuan::create([
+            'nama' => 'Paket Sembako A',
+            'deskripsi' => 'Beras & Minyak',
+        ]);
+
+        $distDesember = Distribusi::create([
+            'kode' => 'DIST-20261215-0001',
+            'periode' => 'Desember 2026',
+            'wilayah' => 'Sokaraja',
+            'paket_bantuan_id' => $paket->id,
+            'jumlah_penerima' => 40,
+            'status' => 'disalurkan',
+            'dibuat_oleh' => $pimpinan->id,
+            'disetujui_oleh' => $pimpinan->id,
+            'tanggal_pengajuan' => '2026-12-10 09:00:00',
+            'tanggal_persetujuan' => '2026-12-11 10:00:00',
+        ]);
+
+        Penyaluran::create([
+            'distribusi_id' => $distDesember->id,
+            'tanggal_penyaluran' => '2026-12-15',
+            'jumlah_disalurkan' => 38,
+            'keterangan' => 'Penyaluran selesai sesuai jadwal',
+            'user_id' => $petugas->id,
+        ]);
+
+        $distNovember = Distribusi::create([
+            'kode' => 'DIST-20261110-0002',
+            'periode' => 'November 2026',
+            'wilayah' => 'Banyumas',
+            'paket_bantuan_id' => $paket->id,
+            'jumlah_penerima' => 25,
+            'status' => 'disalurkan',
+            'dibuat_oleh' => $pimpinan->id,
+            'disetujui_oleh' => $pimpinan->id,
+            'tanggal_pengajuan' => '2026-11-05 09:00:00',
+            'tanggal_persetujuan' => '2026-11-06 10:00:00',
+        ]);
+
+        Penyaluran::create([
+            'distribusi_id' => $distNovember->id,
+            'tanggal_penyaluran' => '2026-11-10',
+            'jumlah_disalurkan' => 25,
+            'keterangan' => 'Penyaluran bulan lalu',
+            'user_id' => $petugas->id,
+        ]);
+
+        $response = $this->actingAs($pimpinan)->get(route('penamas.laporan.index', [
+            'tab' => 'distribusi',
+            'tanggal_awal' => '2026-12-01',
+            'tanggal_akhir' => '2026-12-31',
+        ]));
+
+        $response->assertStatus(200);
+        $response->assertSee('Laporan Distribusi & Realisasi Penyaluran');
+        $response->assertSee('DIST-20261215-0001');
+        $response->assertSee('Total Berhasil Disalurkan: 38 Bantuan');
+        $response->assertSee('38 Disalurkan');
+        $response->assertDontSee('DIST-20261110-0002');
     }
 }
