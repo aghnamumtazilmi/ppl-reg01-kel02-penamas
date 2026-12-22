@@ -17,14 +17,21 @@ class PenyaluranController extends Controller
     {
         // Dapatkan data petugas lapangan
         $daftarPetugas = User::where('role', 'petugas')->get();
-        
-        // Prioritaskan auth()->id() jika login, atau simulasi ganti petugas untuk kemudahan demo/testing
-        $petugasId = $request->get('petugas_id', auth()->id() ?? optional($daftarPetugas->first())->id);
-        $currentPetugas = $daftarPetugas->firstWhere('id', $petugasId) ?? $daftarPetugas->first();
+        $authUser = auth()->user();
 
-        // [PBI-025] Kriteria 1: Hanya melihat rencana distribusi berstatus 'disetujui' yang menugaskan dirinya
-        // Opsi tab status: 'disetujui' (default) atau 'disalurkan' (riwayat yang telah diserahkan)
-        $tabStatus = $request->get('status', 'disetujui');
+        // Jika login sebagai Petugas Lapangan, kunci ke akunnya sendiri (cegah manipulasi query ?petugas_id=)
+        if ($authUser && $authUser->isPetugas()) {
+            $currentPetugas = $authUser;
+        } else {
+            // Admin / Pimpinan dapat mensimulasikan tampilan per petugas melalui dropdown
+            $petugasId = $request->get('petugas_id', optional($daftarPetugas->first())->id);
+            $currentPetugas = $daftarPetugas->firstWhere('id', $petugasId) ?? $daftarPetugas->first();
+        }
+
+        // [PBI-025] Kriteria 1: Hanya melihat rencana distribusi berstatus 'disetujui' atau 'disalurkan'
+        $tabStatus = in_array($request->get('status'), ['disetujui', 'disalurkan'], true)
+            ? $request->get('status')
+            : 'disetujui';
 
         $query = Distribusi::with(['paketBantuan', 'petugas'])
             ->withCount('penerima')
@@ -50,6 +57,8 @@ class PenyaluranController extends Controller
         $distribusi = Distribusi::with(['paketBantuan', 'petugas', 'pembuat', 'penyetuju', 'realisasi.user'])
             ->findOrFail($id);
 
+        $this->authorizePenyaluranAccess($distribusi);
+
         // [PBI-025] Kriteria 2: Ambil daftar nama warga (KPM) yang wajib menerima bantuan
         $daftarPenerima = $distribusi->penerima()->paginate(15);
 
@@ -65,6 +74,8 @@ class PenyaluranController extends Controller
     public function storeRealisasi(Request $request, $id)
     {
         $distribusi = Distribusi::findOrFail($id);
+
+        $this->authorizePenyaluranAccess($distribusi, requireDisetujui: true);
 
         // Validasi input realisasi dan foto berkas gambar
         $validated = $request->validate([
@@ -126,6 +137,8 @@ class PenyaluranController extends Controller
     {
         $distribusi = Distribusi::with('realisasi')->findOrFail($id);
 
+        $this->authorizePenyaluranAccess($distribusi);
+
         $request->validate([
             'foto_bukti' => 'required|image|mimes:jpeg,png,jpg|max:5120',
         ], [
@@ -145,8 +158,14 @@ class PenyaluranController extends Controller
         $file->move($destinationPath, $fileName);
         $fotoPath = 'uploads/penyaluran/' . $fileName;
 
-        // Update ke record realisasi
+        // Update ke record realisasi (hapus file foto lama jika diganti)
         if ($distribusi->realisasi) {
+            if ($distribusi->realisasi->foto_bukti) {
+                $oldPath = public_path($distribusi->realisasi->foto_bukti);
+                if (file_exists($oldPath)) {
+                    @unlink($oldPath);
+                }
+            }
             $distribusi->realisasi->update(['foto_bukti' => $fotoPath]);
         } else {
             Penyaluran::create([
@@ -170,6 +189,8 @@ class PenyaluranController extends Controller
     {
         $distribusi = Distribusi::with('realisasi')->findOrFail($id);
 
+        $this->authorizePenyaluranAccess($distribusi);
+
         if ($distribusi->realisasi && $distribusi->realisasi->foto_bukti) {
             $filePath = public_path($distribusi->realisasi->foto_bukti);
             if (file_exists($filePath)) {
@@ -180,5 +201,34 @@ class PenyaluranController extends Controller
 
         return redirect()->route('penyaluran.show', $distribusi->id)
             ->with('success', 'Foto dokumentasi serah terima berhasil dihapus.');
+    }
+
+    /**
+     * Memastikan status distribusi valid untuk modul Penyaluran dan petugas yang login
+     * memang ditugaskan pada distribusi tersebut (kecuali Admin/Pimpinan).
+     */
+    private function authorizePenyaluranAccess(Distribusi $distribusi, bool $requireDisetujui = false): void
+    {
+        if ($requireDisetujui) {
+            if ($distribusi->status !== 'disetujui') {
+                abort(403, 'Aksi ditolak: Realisasi hanya dapat dicatat untuk tugas berstatus Disetujui.');
+            }
+        } elseif (!in_array($distribusi->status, ['disetujui', 'disalurkan'], true)) {
+            abort(403, 'Akses ditolak: Rencana distribusi ini belum disetujui untuk penyaluran.');
+        }
+
+        $user = auth()->user();
+        if (!$user) {
+            return;
+        }
+
+        if ($user->isPetugas()) {
+            $isAssigned = $distribusi->petugas()->where('users.id', $user->id)->exists();
+            if (!$isAssigned) {
+                abort(403, 'Akses ditolak: Anda tidak ditugaskan pada tugas penyaluran ini.');
+            }
+        } elseif (!$user->canManage()) {
+            abort(403, 'Anda tidak memiliki hak akses ke modul penyaluran bantuan.');
+        }
     }
 }

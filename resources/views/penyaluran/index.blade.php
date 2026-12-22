@@ -108,7 +108,7 @@
             </div>
         </div>
 
-        @if($daftarPetugas->count() > 1)
+        @if($daftarPetugas->count() > 1 && (!auth()->check() || auth()->user()->canManage()))
             <form method="GET" action="{{ route('penamas.penyaluran.index') }}" class="flex items-center gap-2" style="margin: 0;">
                 <input type="hidden" name="status" value="{{ $tabStatus }}">
                 <label for="petugas_id" style="font-size: 11.5px; font-weight: 600; color: var(--text-2); white-space: nowrap;">
