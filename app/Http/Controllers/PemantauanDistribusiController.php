@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Distribusi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -132,9 +133,26 @@ class PemantauanDistribusiController extends Controller
 
         $statusMeta = self::STATUS_META;
         $currentMeta = $statusMeta[$distribusi->status] ?? $statusMeta['draft'];
+        $galeriFoto = self::buildGaleriFoto($distribusi);
+        $timeline = self::buildApprovalTimeline($distribusi);
 
-        // Kumpulkan semua rekaman foto bukti serah terima untuk galeri PBI-036
-        $galeriFoto = $distribusi->penyaluran
+        return view('pemantauan-distribusi.show', compact(
+            'distribusi',
+            'currentMeta',
+            'statusMeta',
+            'galeriFoto',
+            'timeline'
+        ));
+    }
+
+    /**
+     * Menyusun koleksi foto bukti serah terima penyaluran untuk tampilan galeri.
+     */
+    public static function buildGaleriFoto(Distribusi $distribusi): Collection
+    {
+        $distribusi->loadMissing('penyaluran.user');
+
+        return $distribusi->penyaluran
             ->filter(fn ($item) => ! empty($item->foto_bukti))
             ->values()
             ->map(function ($item) {
@@ -163,23 +181,12 @@ class PemantauanDistribusiController extends Controller
                     'keterangan' => $item->keterangan ?: 'Dokumentasi penyerahan bantuan di lokasi sasaran.',
                 ];
             });
-
-        // Bangun linimasa jejak persetujuan & proses distribusi (PBI-035 AC 2)
-        $timeline = $this->buildApprovalTimeline($distribusi);
-
-        return view('pemantauan-distribusi.show', compact(
-            'distribusi',
-            'currentMeta',
-            'statusMeta',
-            'galeriFoto',
-            'timeline'
-        ));
     }
 
     /**
      * Menyusun riwayat jejak proses dan persetujuan secara kronologis.
      */
-    private function buildApprovalTimeline(Distribusi $distribusi): array
+    public static function buildApprovalTimeline(Distribusi $distribusi): array
     {
         $status = $distribusi->status;
         $isSubmitted = in_array($status, ['diajukan', 'disetujui', 'ditolak', 'disalurkan'], true);

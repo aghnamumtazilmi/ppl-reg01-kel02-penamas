@@ -98,6 +98,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/distribusi/create', [DistribusiController::class, 'create'])->name('penamas.distribusi.create');
     Route::post('/distribusi', [DistribusiController::class, 'store'])->name('penamas.distribusi.store');
     Route::get('/distribusi/{distribusi}', [DistribusiController::class, 'show'])->name('penamas.distribusi.show');
+    Route::delete('/distribusi/{distribusi}', [DistribusiController::class, 'destroy'])->name('penamas.distribusi.destroy');
     Route::post('/distribusi/{distribusi}/ajukan', [DistribusiController::class, 'ajukan'])->name('penamas.distribusi.ajukan');
     Route::post('/distribusi/{distribusi}/setujui', [DistribusiController::class, 'setujui'])->name('penamas.distribusi.setujui');
     Route::post('/distribusi/{distribusi}/tolak', [DistribusiController::class, 'tolak'])->name('penamas.distribusi.tolak');
