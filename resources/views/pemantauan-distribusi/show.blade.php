@@ -9,6 +9,15 @@
             <span style="width:7px; height:7px; border-radius:50%; background:{{ $currentMeta['dot_color'] }};"></span>
             <span>Status: {{ $currentMeta['label'] }}</span>
         </span>
+        @if($distribusi->status === 'draft')
+            <button type="button"
+                    onclick="konfirmasiHapusDraft('{{ route('penamas.pemantauan-distribusi.destroy', $distribusi->id) }}', '{{ addslashes($distribusi->kode) }}', '{{ addslashes($distribusi->wilayah) }}')"
+                    class="btn btn-danger"
+                    style="border-radius:8px;">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span>Hapus Draf</span>
+            </button>
+        @endif
         <a href="{{ route('penamas.pemantauan-distribusi.index') }}" class="btn btn-secondary" style="border-radius:8px;">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
             <span>Kembali ke Status Distribusi</span>
@@ -378,6 +387,10 @@
         </div>
     </div>
 </div>
+
+@if($distribusi->status === 'draft')
+    @include('pemantauan-distribusi.partials.delete-draft-modal')
+@endif
 @endsection
 
 @push('scripts')
@@ -404,7 +417,9 @@
     });
 
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') tutupLightbox();
+        if (e.key === 'Escape') {
+            tutupLightbox();
+        }
     });
 </script>
 @endpush

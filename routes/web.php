@@ -101,6 +101,7 @@ Route::middleware('auth')->group(function () {
     // 8b. Pemantauan Status & Detail Penyaluran (F-12 / PBI-034, PBI-035, PBI-036 - PIC: Helmi Arif Zulfikar)
     Route::get('/pemantauan-distribusi', [PemantauanDistribusiController::class, 'index'])->name('penamas.pemantauan-distribusi.index');
     Route::get('/pemantauan-distribusi/{distribusi}', [PemantauanDistribusiController::class, 'show'])->name('penamas.pemantauan-distribusi.show');
+    Route::delete('/pemantauan-distribusi/{distribusi}', [PemantauanDistribusiController::class, 'destroy'])->name('penamas.pemantauan-distribusi.destroy');
 
     // 9. Laporan (Placeholder Sprint 1)
     Route::get('/laporan', fn() => view('laporan.index'))->name('penamas.laporan.index');

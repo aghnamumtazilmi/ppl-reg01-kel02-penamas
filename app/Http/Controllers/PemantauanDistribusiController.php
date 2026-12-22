@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Distribusi;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -255,6 +257,39 @@ class PemantauanDistribusiController extends Controller
         }
 
         return $steps;
+    }
+
+    /**
+     * [F-12] Menghapus rencana distribusi yang masih berstatus Draf.
+     * Hanya aktor pengelola (Admin / Pimpinan) yang berhak dan status selain Draf ditolak.
+     */
+    public function destroy(Request $request, int $id): RedirectResponse
+    {
+        $user = $request->user();
+        if ($user && ! $user->canManage()) {
+            abort(403, 'Hanya Admin dan Pimpinan yang berhak menghapus draf rencana distribusi.');
+        }
+
+        $distribusi = Distribusi::findOrFail($id);
+
+        if ($distribusi->status !== 'draft') {
+            return redirect()
+                ->route('penamas.pemantauan-distribusi.index')
+                ->with('error', "Rencana distribusi {$distribusi->kode} tidak dapat dihapus karena sudah berstatus '{$distribusi->status}'. Hanya rencana berstatus Draf yang dapat dihapus.");
+        }
+
+        $kode = $distribusi->kode;
+        $wilayah = $distribusi->wilayah;
+
+        DB::transaction(function () use ($distribusi) {
+            $distribusi->penerima()->detach();
+            $distribusi->petugas()->detach();
+            $distribusi->delete();
+        });
+
+        return redirect()
+            ->route('penamas.pemantauan-distribusi.index')
+            ->with('success', "Draf rencana distribusi {$kode} (Kec. {$wilayah}) berhasil dihapus.");
     }
 }
 
