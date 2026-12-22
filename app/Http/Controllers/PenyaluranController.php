@@ -15,18 +15,7 @@ class PenyaluranController extends Controller
      */
     public function index(Request $request)
     {
-        // Dapatkan data petugas lapangan
-        $daftarPetugas = User::where('role', 'petugas')->get();
         $authUser = auth()->user();
-
-        // Jika login sebagai Petugas Lapangan, kunci ke akunnya sendiri (cegah manipulasi query ?petugas_id=)
-        if ($authUser && $authUser->isPetugas()) {
-            $currentPetugas = $authUser;
-        } else {
-            // Admin / Pimpinan dapat mensimulasikan tampilan per petugas melalui dropdown
-            $petugasId = $request->get('petugas_id', optional($daftarPetugas->first())->id);
-            $currentPetugas = $daftarPetugas->firstWhere('id', $petugasId) ?? $daftarPetugas->first();
-        }
 
         // [PBI-025] Kriteria 1: Hanya melihat rencana distribusi berstatus 'disetujui' atau 'disalurkan'
         $tabStatus = in_array($request->get('status'), ['disetujui', 'disalurkan'], true)
@@ -37,15 +26,17 @@ class PenyaluranController extends Controller
             ->withCount('penerima')
             ->where('status', $tabStatus);
 
-        if ($currentPetugas) {
-            $query->whereHas('petugas', function ($q) use ($currentPetugas) {
-                $q->where('users.id', $currentPetugas->id);
+        // Petugas Lapangan hanya melihat tugas yang menugaskan dirinya sendiri;
+        // Admin & Pimpinan melihat seluruh tugas penyaluran dari semua petugas.
+        if ($authUser && $authUser->isPetugas()) {
+            $query->whereHas('petugas', function ($q) use ($authUser) {
+                $q->where('users.id', $authUser->id);
             });
         }
 
         $daftarTugas = $query->latest('updated_at')->paginate(10)->withQueryString();
 
-        return view('penyaluran.index', compact('daftarTugas', 'daftarPetugas', 'currentPetugas', 'tabStatus'));
+        return view('penyaluran.index', compact('daftarTugas', 'tabStatus', 'authUser'));
     }
 
     /**

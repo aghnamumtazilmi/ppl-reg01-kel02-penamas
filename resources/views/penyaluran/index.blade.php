@@ -88,66 +88,36 @@
 @endpush
 
 @section('content')
-<!-- Info Petugas Lapangan & Filter Simulasi (PBI-025 AC 1) -->
-<div class="card" style="padding: 16px 20px; margin-bottom: 18px;">
-    <div class="flex items-center justify-between flex-wrap gap-4">
-        <div class="flex items-center gap-3">
-            <div style="width: 38px; height: 38px; border-radius: 50%; background: var(--tag-green-bg); color: var(--tag-green-fg); border: 1px solid var(--tag-green-border); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0;">
-                {{ strtoupper(substr($currentPetugas->name ?? 'P', 0, 2)) }}
-            </div>
-            <div>
-                <div style="font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3);">
-                    Petugas Lapangan Aktif
-                </div>
-                <div style="font-size: 13.5px; font-weight: 700; color: var(--text-1);">
-                    {{ $currentPetugas->name ?? 'Belum ada petugas' }}
-                </div>
-                <div style="font-size: 11.5px; color: var(--text-3);">
-                    {{ $currentPetugas->email ?? 'petugas@penamas.id' }}
-                </div>
-            </div>
-        </div>
-
-        @if($daftarPetugas->count() > 1 && (!auth()->check() || auth()->user()->canManage()))
-            <form method="GET" action="{{ route('penamas.penyaluran.index') }}" class="flex items-center gap-2" style="margin: 0;">
-                <input type="hidden" name="status" value="{{ $tabStatus }}">
-                <label for="petugas_id" style="font-size: 11.5px; font-weight: 600; color: var(--text-2); white-space: nowrap;">
-                    Ganti Petugas (Simulasi):
-                </label>
-                <select name="petugas_id" id="petugas_id" onchange="this.form.submit()" class="form-select" style="width: auto; min-width: 210px; height: 34px; padding: 4px 10px;">
-                    @foreach ($daftarPetugas as $p)
-                        <option value="{{ $p->id }}" {{ ($currentPetugas->id ?? null) == $p->id ? 'selected' : '' }}>
-                            {{ $p->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </form>
-        @endif
-    </div>
-</div>
-
 <!-- Daftar Tugas Pembagian Bantuan -->
 <div class="card">
     <div class="card-header" style="flex-wrap: wrap; gap: 12px;">
         <div>
             <h3 class="card-title">Daftar Tugas Penyaluran</h3>
             <p class="card-sub">
-                @if($tabStatus === 'disetujui')
-                    Menampilkan rencana distribusi berstatus <strong>Disetujui</strong> yang menugaskan Anda sebagai petugas lapangan.
+                @if($authUser && $authUser->isPetugas())
+                    @if($tabStatus === 'disetujui')
+                        Menampilkan rencana distribusi berstatus <strong>Disetujui</strong> yang menugaskan Anda sebagai petugas lapangan.
+                    @else
+                        Menampilkan riwayat distribusi yang telah Anda selesaikan dan berstatus <strong>Disalurkan</strong>.
+                    @endif
                 @else
-                    Menampilkan riwayat distribusi yang telah selesai dicatat dan berstatus <strong>Disalurkan</strong>.
+                    @if($tabStatus === 'disetujui')
+                        Menampilkan seluruh rencana distribusi berstatus <strong>Disetujui</strong> yang siap disalurkan oleh petugas lapangan.
+                    @else
+                        Menampilkan seluruh riwayat distribusi yang telah selesai dicatat dan berstatus <strong>Disalurkan</strong>.
+                    @endif
                 @endif
             </p>
         </div>
 
         <!-- Tab Filter Status Tugas (PBI-025 & PBI-026) -->
         <div class="tab-bar">
-            <a href="{{ route('penamas.penyaluran.index', array_merge(request()->query(), ['status' => 'disetujui'])) }}"
+            <a href="{{ route('penamas.penyaluran.index', ['status' => 'disetujui']) }}"
                class="tab-link {{ $tabStatus === 'disetujui' ? 'active' : '' }}">
                 <span class="tab-dot" style="background: #22c55e;"></span>
                 <span>Tugas Aktif (Disetujui)</span>
             </a>
-            <a href="{{ route('penamas.penyaluran.index', array_merge(request()->query(), ['status' => 'disalurkan'])) }}"
+            <a href="{{ route('penamas.penyaluran.index', ['status' => 'disalurkan']) }}"
                class="tab-link {{ $tabStatus === 'disalurkan' ? 'active' : '' }}">
                 <span class="tab-dot" style="background: #3b82f6;"></span>
                 <span>Riwayat Disalurkan</span>
@@ -163,6 +133,7 @@
                     <th>Wilayah Tugas</th>
                     <th>Periode</th>
                     <th>Paket Bantuan</th>
+                    <th>Petugas</th>
                     <th style="text-align: center;">Jumlah KPM</th>
                     <th style="text-align: center;">Status</th>
                     <th style="text-align: center; width: 165px;">Aksi</th>
@@ -184,6 +155,9 @@
                         <td>
                             <div style="font-weight: 600; color: var(--text-1); font-size: 12.5px;">{{ $tugas->paketBantuan->nama ?? 'Paket Bantuan Pangan' }}</div>
                             <div style="font-size: 11px; color: var(--text-3);">{{ $tugas->paketBantuan->deskripsi ?? 'Bantuan Pangan Rutin' }}</div>
+                        </td>
+                        <td style="font-size: 12px; color: var(--text-2);">
+                            {{ $tugas->petugas->pluck('name')->join(', ') ?: '-' }}
                         </td>
                         <td style="text-align: center;">
                             <span class="kpm-pill">
@@ -209,7 +183,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7">
+                        <td colspan="8">
                             <div class="empty-state">
                                 <div class="empty-state-icon">
                                     <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style="width: 22px; height: 22px;">
