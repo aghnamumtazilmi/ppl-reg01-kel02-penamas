@@ -1,0 +1,493 @@
+@extends('layouts.app')
+
+@section('page-title', 'Detail Rencana Distribusi')
+@section('page-subtitle', 'Informasi lengkap rencana distribusi bantuan pangan ' . $distribusi->kode)
+
+@section('page-actions')
+    <div class="flex items-center gap-2">
+        <a href="{{ route('penamas.distribusi.index') }}" class="btn btn-secondary">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            <span>Kembali</span>
+        </a>
+
+        @if($distribusi->status === 'draft' && auth()->user()?->isAdmin())
+            <form id="formAjukanDetail" action="{{ route('penamas.distribusi.ajukan', $distribusi) }}" method="POST" style="margin: 0;">
+                @csrf
+                <button type="button"
+                        onclick="bukaModalKonfirmasi('ajukan')"
+                        class="btn btn-primary btn-sm"
+                        title="Ajukan Persetujuan">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style="width: 12px; height: 12px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                    <span>Ajukan</span>
+                </button>
+            </form>
+        @endif
+    </div>
+@endsection
+
+@section('content')
+<div style="display: flex; flex-direction: column; gap: 16px;">
+    <!-- Kartu Ringkasan Informasi Utama -->
+    <div class="card p-6">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border);">
+            <div>
+                <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: .05em; color: var(--text-3);">Kode Rencana Distribusi</div>
+                <div style="font-family: monospace; font-size: 18px; font-weight: 700; color: var(--text-1); margin-top: 2px;">{{ $distribusi->kode }}</div>
+            </div>
+            <div>
+                @if($distribusi->status === 'disalurkan')
+                    <span class="badge badge-disalurkan" style="font-size: 12px; padding: 4px 10px;">Disalurkan</span>
+                @elseif($distribusi->status === 'disetujui')
+                    <span class="badge badge-disetujui" style="font-size: 12px; padding: 4px 10px;">Disetujui</span>
+                @elseif($distribusi->status === 'diajukan')
+                    <span class="badge badge-diajukan" style="font-size: 12px; padding: 4px 10px;">Diajukan</span>
+                @elseif($distribusi->status === 'ditolak')
+                    <span class="badge badge-ditolak" style="font-size: 12px; padding: 4px 10px;">Ditolak</span>
+                @else
+                    <span class="badge badge-draft" style="font-size: 12px; padding: 4px 10px;">Draft</span>
+                @endif
+            </div>
+        </div>
+
+        <div class="grid grid-3">
+            <div>
+                <div style="font-size: 11.5px; color: var(--text-3);">Periode</div>
+                <div style="font-size: 13px; font-weight: 600; color: var(--text-1); margin-top: 2px;">{{ $distribusi->periode }}</div>
+            </div>
+            <div>
+                <div style="font-size: 11.5px; color: var(--text-3);">Wilayah Sasaran</div>
+                <div style="font-size: 13px; font-weight: 600; color: var(--text-1); margin-top: 2px;">Kec. {{ $distribusi->wilayah }}</div>
+            </div>
+            <div>
+                <div style="font-size: 11.5px; color: var(--text-3);">Kuota Penerima</div>
+                <div style="font-size: 13px; font-weight: 600; color: var(--text-1); margin-top: 2px;">{{ number_format($distribusi->jumlah_penerima, 0, ',', '.') }} KPM</div>
+            </div>
+            <div>
+                <div style="font-size: 11.5px; color: var(--text-3);">Paket Bantuan</div>
+                <div style="font-size: 13px; font-weight: 600; color: var(--text-1); margin-top: 2px;">{{ $distribusi->paketBantuan->nama ?? '-' }}</div>
+            </div>
+            <div>
+                <div style="font-size: 11.5px; color: var(--text-3);">Dibuat Oleh</div>
+                <div style="font-size: 13px; font-weight: 600; color: var(--text-1); margin-top: 2px;">{{ $distribusi->pembuat->name ?? '-' }}</div>
+            </div>
+            <div>
+                <div style="font-size: 11.5px; color: var(--text-3);">Tanggal Pengajuan</div>
+                <div style="font-size: 13px; font-weight: 600; color: var(--text-1); margin-top: 2px;">
+                    {{ $distribusi->tanggal_pengajuan ? $distribusi->tanggal_pengajuan->format('d M Y, H:i') : 'Belum diajukan' }}
+                </div>
+            </div>
+            @if($distribusi->disetujui_oleh || $distribusi->tanggal_persetujuan)
+            <div>
+                <div style="font-size: 11.5px; color: var(--text-3);">Ditinjau Oleh Pimpinan</div>
+                <div style="font-size: 13px; font-weight: 600; color: var(--text-1); margin-top: 2px;">
+                    {{ $distribusi->penyetuju->name ?? '-' }}
+                    @if($distribusi->tanggal_persetujuan)
+                        <span style="font-weight: 400; color: var(--text-3); font-size: 11.5px;">({{ $distribusi->tanggal_persetujuan->format('d M Y, H:i') }})</span>
+                    @endif
+                </div>
+            </div>
+            @endif
+        </div>
+
+        @if($distribusi->catatan)
+        <div style="margin-top: 16px; padding: 12px 14px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border);">
+            <div style="font-size: 11px; font-weight: 700; color: var(--text-3); text-transform: uppercase;">Catatan Rencana (Admin)</div>
+            <div style="font-size: 12.5px; color: var(--text-1); margin-top: 4px;">{{ $distribusi->catatan }}</div>
+        </div>
+        @endif
+
+        @if($distribusi->catatan_persetujuan)
+        <div style="margin-top: 12px; padding: 12px 14px; border-radius: 8px; background: {{ $distribusi->status === 'ditolak' ? 'var(--tag-red-bg)' : 'var(--surface-2)' }}; border: 1px solid {{ $distribusi->status === 'ditolak' ? 'var(--tag-red-border)' : 'var(--border)' }};">
+            <div style="font-size: 11px; font-weight: 700; color: {{ $distribusi->status === 'ditolak' ? 'var(--tag-red-fg)' : 'var(--text-3)' }}; text-transform: uppercase;">
+                Catatan Pimpinan ({{ $distribusi->penyetuju->name ?? 'Pimpinan' }})
+            </div>
+            <div style="font-size: 12.5px; color: var(--text-1); margin-top: 4px;">{{ $distribusi->catatan_persetujuan }}</div>
+        </div>
+        @endif
+    </div>
+
+    <!-- Panel Review & Persetujuan Pimpinan (PBI-023) -->
+    @if($distribusi->status === 'diajukan' && auth()->user()?->isPimpinan())
+    <div class="card p-6" style="border-color: var(--tag-amber-border);">
+        <div style="margin-bottom: 14px;">
+            <span class="badge badge-diajukan" style="margin-bottom: 6px;">Menunggu Persetujuan Anda</span>
+            <h3 class="card-title" style="font-size: 14.5px; margin-top: 4px;">Keputusan & Catatan Evaluasi Pimpinan</h3>
+            <p style="font-size: 12px; color: var(--text-3); margin-top: 2px;">
+                Periksa rincian paket, komposisi barang, petugas lapangan, dan daftar KPM sebelum menyetujui atau menolak pengajuan ini.
+            </p>
+        </div>
+
+        @if ($errors->any())
+            <div class="alert alert-error" style="margin-bottom: 14px;">
+                <svg style="width:16px;height:16px;flex-shrink:0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>{{ $errors->first() }}</span>
+            </div>
+        @endif
+
+        <form id="formReviewDetail" method="POST" style="margin: 0;">
+            @csrf
+            <div class="form-group">
+                <label for="catatan_persetujuan" class="form-label">
+                    Catatan Evaluasi / Alasan Penolakan <span style="color: var(--text-3); font-weight: 400;">(wajib diisi jika menolak)</span>
+                </label>
+                <textarea id="catatan_persetujuan"
+                          name="catatan_persetujuan"
+                          rows="3"
+                          class="form-textarea"
+                          placeholder="Tulis catatan persetujuan atau alasan perbaikan jika ditolak...">{{ old('catatan_persetujuan') }}</textarea>
+                <div id="catatanErrorMsg" class="form-error" style="display: none;">
+                    Alasan penolakan wajib diisi minimal 5 karakter sebelum menolak pengajuan.
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3" style="justify-content: flex-end; flex-wrap: wrap;">
+                <button type="button"
+                        onclick="bukaModalKonfirmasi('tolak')"
+                        class="btn btn-danger">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    <span>Tolak Pengajuan</span>
+                </button>
+                <button type="button"
+                        onclick="bukaModalKonfirmasi('setujui')"
+                        class="btn btn-primary">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>Setujui Pengajuan</span>
+                </button>
+            </div>
+        </form>
+    </div>
+    @endif
+
+    <!-- Panel Revisi & Ajukan Kembali oleh Admin (PBI-024) -->
+    @if($distribusi->status === 'ditolak' && auth()->user()?->isAdmin())
+    <div class="card p-6" style="border-color: var(--tag-red-border);">
+        <div style="margin-bottom: 16px;">
+            <span class="badge badge-ditolak" style="margin-bottom: 6px;">Perlu Revisi Admin</span>
+            <h3 class="card-title" style="font-size: 14.5px; margin-top: 4px;">Revisi & Ajukan Kembali Rencana Distribusi</h3>
+            <p style="font-size: 12px; color: var(--text-3); margin-top: 2px;">
+                Perbarui data rencana sesuai catatan penolakan Pimpinan di atas, lalu ajukan kembali tanpa membuat rencana baru dari awal.
+            </p>
+        </div>
+
+        @if ($errors->any())
+            <div class="alert alert-error" style="margin-bottom: 14px;">
+                <svg style="width:16px;height:16px;flex-shrink:0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>{{ $errors->first() }}</span>
+            </div>
+        @endif
+
+        <form id="formRevisiDetail" action="{{ route('penamas.distribusi.ajukan-kembali', $distribusi) }}" method="POST" style="margin: 0;">
+            @csrf
+            <input type="hidden" name="has_penerima_input" value="1">
+            <input type="hidden" name="has_petugas_input" value="1">
+
+            <div class="grid grid-3">
+                <div class="form-group">
+                    <label for="revisi_periode" class="form-label">Periode Distribusi <span style="color: #ef4444;">*</span></label>
+                    <input type="text"
+                           id="revisi_periode"
+                           name="periode"
+                           value="{{ old('periode', $distribusi->periode) }}"
+                           class="form-input"
+                           required>
+                </div>
+
+                <div class="form-group">
+                    <label for="revisi_paket" class="form-label">Paket Bantuan <span style="color: #ef4444;">*</span></label>
+                    <select id="revisi_paket" name="paket_bantuan_id" class="form-select" required>
+                        @foreach($daftarPaket as $paket)
+                            <option value="{{ $paket->id }}" {{ old('paket_bantuan_id', $distribusi->paket_bantuan_id) == $paket->id ? 'selected' : '' }}>
+                                {{ $paket->nama }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="revisi_jumlah" class="form-label">Kuota Penerima (KPM)</label>
+                    <input type="number"
+                           id="revisi_jumlah"
+                           name="jumlah_penerima"
+                           min="1"
+                           value="{{ old('jumlah_penerima', $distribusi->jumlah_penerima) }}"
+                           class="form-input">
+                    <div style="font-size: 11px; color: var(--text-3); margin-top: 4px;">
+                        Otomatis mengikuti jumlah KPM yang dicentang di bawah jika dipilih.
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-2" style="margin-bottom: 16px;">
+                <!-- Checkbox Penerima Sasaran -->
+                <div style="border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
+                    <div style="font-size: 12px; font-weight: 700; color: var(--text-1); margin-bottom: 8px;">
+                        Sasaran KPM Aktif (Kec. {{ $distribusi->wilayah }})
+                    </div>
+                    @php
+                        $selectedPenerima = old('penerima_ids', $distribusi->penerima->pluck('id')->all());
+                    @endphp
+                    @if($daftarPenerima->isNotEmpty())
+                        <div style="max-height: 170px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;">
+                            @foreach($daftarPenerima as $warga)
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); cursor: pointer;">
+                                <input type="checkbox"
+                                       name="penerima_ids[]"
+                                       value="{{ $warga->id }}"
+                                       {{ in_array($warga->id, $selectedPenerima) ? 'checked' : '' }}
+                                       onchange="hitungKuotaRevisi()">
+                                <span><strong>{{ $warga->nama }}</strong> <span style="color: var(--text-3); font-family: monospace; font-size: 11px;">({{ $warga->nik }})</span></span>
+                            </label>
+                            @endforeach
+                        </div>
+                    @else
+                        <p style="font-size: 11.5px; color: var(--text-3); margin: 0;">Belum ada data KPM aktif di kecamatan ini.</p>
+                    @endif
+                </div>
+
+                <!-- Checkbox Petugas Lapangan -->
+                <div style="border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
+                    <div style="font-size: 12px; font-weight: 700; color: var(--text-1); margin-bottom: 8px;">
+                        Petugas Lapangan Ditugaskan
+                    </div>
+                    @php
+                        $selectedPetugas = old('petugas_ids', $distribusi->petugas->pluck('id')->all());
+                    @endphp
+                    @if($daftarPetugas->isNotEmpty())
+                        <div style="max-height: 170px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;">
+                            @foreach($daftarPetugas as $ptg)
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); cursor: pointer;">
+                                <input type="checkbox"
+                                       name="petugas_ids[]"
+                                       value="{{ $ptg->id }}"
+                                       {{ in_array($ptg->id, $selectedPetugas) ? 'checked' : '' }}>
+                                <span><strong>{{ $ptg->name }}</strong> <span style="color: var(--text-3); font-size: 11px;">({{ $ptg->email }})</span></span>
+                            </label>
+                            @endforeach
+                        </div>
+                    @else
+                        <p style="font-size: 11.5px; color: var(--text-3); margin: 0;">Belum ada akun petugas lapangan terdaftar.</p>
+                    @endif
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="revisi_catatan" class="form-label">Catatan Perbaikan (Admin)</label>
+                <textarea id="revisi_catatan"
+                          name="catatan"
+                          rows="2"
+                          class="form-textarea"
+                          placeholder="Tambahkan catatan perbaikan rencana untuk Pimpinan...">{{ old('catatan', $distribusi->catatan) }}</textarea>
+            </div>
+
+            <div class="flex items-center gap-3" style="justify-content: flex-end;">
+                <button type="button"
+                        onclick="bukaModalKonfirmasi('revisi')"
+                        class="btn btn-primary">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span>Simpan Revisi & Ajukan Kembali</span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+    function hitungKuotaRevisi() {
+        const checked = document.querySelectorAll('#formRevisiDetail input[name="penerima_ids[]"]:checked').length;
+        if (checked > 0) {
+            document.getElementById('revisi_jumlah').value = checked;
+        }
+    }
+    </script>
+    @endif
+
+    <!-- Komposisi Paket & Tim Petugas -->
+    <div class="grid grid-2">
+        <div class="card p-6">
+            <h3 class="card-title" style="margin-bottom: 12px;">Komposisi Paket Bantuan</h3>
+            @if($distribusi->paketBantuan && $distribusi->paketBantuan->komponen->isNotEmpty())
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Komoditas</th>
+                                <th style="text-align: right;">Takaran / Paket</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($distribusi->paketBantuan->komponen as $komp)
+                            <tr>
+                                <td>{{ $komp->nama_barang }}</td>
+                                <td style="text-align: right; font-weight: 600;">{{ rtrim(rtrim(number_format($komp->jumlah, 2, ',', '.'), '0'), ',') }} {{ $komp->satuan }}</td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <p style="font-size: 12.5px; color: var(--text-3);">Belum ada rincian komponen paket.</p>
+            @endif
+        </div>
+
+        <div class="card p-6">
+            <h3 class="card-title" style="margin-bottom: 12px;">Petugas Lapangan Ditugaskan</h3>
+            @if($distribusi->petugas->isNotEmpty())
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    @foreach($distribusi->petugas as $ptg)
+                    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;">
+                        <div class="user-ava">{{ strtoupper(substr($ptg->name, 0, 1)) }}</div>
+                        <div>
+                            <div style="font-size: 12.5px; font-weight: 600; color: var(--text-1);">{{ $ptg->name }}</div>
+                            <div style="font-size: 11px; color: var(--text-3);">{{ $ptg->email }}</div>
+                        </div>
+                    </div>
+                    @endforeach
+                </div>
+            @else
+                <p style="font-size: 12.5px; color: var(--text-3);">Belum ada petugas lapangan yang ditugaskan.</p>
+            @endif
+        </div>
+    </div>
+
+    <!-- Daftar Penerima Sasaran -->
+    <div class="card p-6">
+        <h3 class="card-title" style="margin-bottom: 12px;">Daftar Warga Penerima Sasaran ({{ $distribusi->penerima->count() }} Terdaftar)</h3>
+        @if($distribusi->penerima->isNotEmpty())
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>NIK</th>
+                            <th>Nama Lengkap</th>
+                            <th>Kelurahan</th>
+                            <th>Kecamatan</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($distribusi->penerima as $warga)
+                        <tr>
+                            <td style="font-family: monospace;">{{ $warga->nik }}</td>
+                            <td style="font-weight: 600;">{{ $warga->nama }}</td>
+                            <td>{{ $warga->kelurahan }}</td>
+                            <td>{{ $warga->kecamatan }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @else
+            <p style="font-size: 12.5px; color: var(--text-3);">Daftar KPM sasaran belum dipilih secara rinci pada rencana ini.</p>
+        @endif
+    </div>
+</div>
+
+<!-- Modal Konfirmasi Kustom (Seragam dengan Halaman Lain) -->
+<div id="modalKonfirmasiDetail" style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 16px;">
+    <div class="card" style="max-width: 430px; width: 100%; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5); overflow: hidden;">
+        <div style="padding: 24px 24px 20px; text-align: center;">
+            <div id="detailModalIconWrap" style="width: 48px; height: 48px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px;">
+                <svg id="detailModalIconSvg" fill="none" viewBox="0 0 24 24" stroke="currentColor" style="width: 24px; height: 24px;"></svg>
+            </div>
+            <h3 id="detailModalTitle" style="font-size: 15px; font-weight: 700; color: var(--text-1); margin: 0 0 8px;"></h3>
+            <p id="detailModalDesc" style="font-size: 12.5px; color: var(--text-2); margin: 0; line-height: 1.5;"></p>
+        </div>
+        <div style="background: var(--surface-2); padding: 14px 20px; display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border);">
+            <button type="button" onclick="tutupModalKonfirmasi()" class="btn btn-secondary" style="padding: 7px 16px;">
+                Batal
+            </button>
+            <button type="button" id="detailModalConfirmBtn" onclick="eksekusiAksiDetail()" class="btn" style="padding: 7px 16px; display: inline-flex; align-items: center; gap: 6px;"></button>
+        </div>
+    </div>
+</div>
+
+<script>
+let aksiDetailAktif = null;
+
+function bukaModalKonfirmasi(aksi) {
+    const errorEl = document.getElementById('catatanErrorMsg');
+    const catatanEl = document.getElementById('catatan_persetujuan');
+    if (errorEl) errorEl.style.display = 'none';
+
+    if (aksi === 'tolak' && catatanEl && catatanEl.value.trim().length < 5) {
+        if (errorEl) errorEl.style.display = 'block';
+        catatanEl.focus();
+        return;
+    }
+
+    aksiDetailAktif = aksi;
+    const iconWrap = document.getElementById('detailModalIconWrap');
+    const iconSvg = document.getElementById('detailModalIconSvg');
+    const title = document.getElementById('detailModalTitle');
+    const desc = document.getElementById('detailModalDesc');
+    const confirmBtn = document.getElementById('detailModalConfirmBtn');
+    const kode = '{{ addslashes($distribusi->kode) }}';
+
+    if (aksi === 'ajukan') {
+        iconWrap.style.background = 'var(--tag-amber-bg)';
+        iconWrap.style.color = 'var(--tag-amber-fg)';
+        iconWrap.style.border = '1px solid var(--tag-amber-border)';
+        iconSvg.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>';
+        title.innerText = 'Ajukan Persetujuan Rencana?';
+        desc.innerHTML = 'Rencana distribusi <strong style="color: var(--text-1); font-family: monospace;">' + kode + '</strong> akan dikirim ke Pimpinan untuk diperiksa. Status berubah menjadi <strong>Diajukan</strong>.';
+        confirmBtn.className = 'btn btn-primary';
+        confirmBtn.innerText = 'Ya, Ajukan Sekarang';
+    } else if (aksi === 'setujui') {
+        iconWrap.style.background = 'var(--tag-green-bg)';
+        iconWrap.style.color = 'var(--tag-green-fg)';
+        iconWrap.style.border = '1px solid var(--tag-green-border)';
+        iconSvg.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>';
+        title.innerText = 'Setujui Pengajuan Distribusi?';
+        desc.innerHTML = 'Rencana distribusi <strong style="color: var(--text-1); font-family: monospace;">' + kode + '</strong> akan disetujui dan siap disalurkan oleh Petugas Lapangan.';
+        confirmBtn.className = 'btn btn-primary';
+        confirmBtn.innerText = 'Ya, Setujui';
+    } else if (aksi === 'tolak') {
+        iconWrap.style.background = 'var(--tag-red-bg)';
+        iconWrap.style.color = 'var(--tag-red-fg)';
+        iconWrap.style.border = '1px solid var(--tag-red-border)';
+        iconSvg.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>';
+        title.innerText = 'Tolak Pengajuan Distribusi?';
+        desc.innerHTML = 'Rencana distribusi <strong style="color: var(--text-1); font-family: monospace;">' + kode + '</strong> akan dikembalikan ke Admin dengan catatan penolakan Anda.';
+        confirmBtn.className = 'btn btn-danger';
+        confirmBtn.innerText = 'Ya, Tolak Pengajuan';
+    } else if (aksi === 'revisi') {
+        iconWrap.style.background = 'var(--tag-amber-bg)';
+        iconWrap.style.color = 'var(--tag-amber-fg)';
+        iconWrap.style.border = '1px solid var(--tag-amber-border)';
+        iconSvg.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>';
+        title.innerText = 'Simpan Revisi & Ajukan Kembali?';
+        desc.innerHTML = 'Perubahan pada rencana <strong style="color: var(--text-1); font-family: monospace;">' + kode + '</strong> akan disimpan dan dikirim kembali ke Pimpinan dengan status <strong>Diajukan</strong>.';
+        confirmBtn.className = 'btn btn-primary';
+        confirmBtn.innerText = 'Ya, Ajukan Kembali';
+    }
+
+    document.getElementById('modalKonfirmasiDetail').style.display = 'flex';
+}
+
+function tutupModalKonfirmasi() {
+    document.getElementById('modalKonfirmasiDetail').style.display = 'none';
+    aksiDetailAktif = null;
+}
+
+function eksekusiAksiDetail() {
+    if (aksiDetailAktif === 'ajukan') {
+        document.getElementById('formAjukanDetail')?.submit();
+    } else if (aksiDetailAktif === 'setujui') {
+        const form = document.getElementById('formReviewDetail');
+        form.action = '{{ route('penamas.distribusi.setujui', $distribusi) }}';
+        form.submit();
+    } else if (aksiDetailAktif === 'tolak') {
+        const form = document.getElementById('formReviewDetail');
+        form.action = '{{ route('penamas.distribusi.tolak', $distribusi) }}';
+        form.submit();
+    } else if (aksiDetailAktif === 'revisi') {
+        document.getElementById('formRevisiDetail')?.submit();
+    }
+}
+
+document.getElementById('modalKonfirmasiDetail')?.addEventListener('click', function(e) {
+    if (e.target === this) tutupModalKonfirmasi();
+});
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') tutupModalKonfirmasi();
+});
+</script>
+@endsection

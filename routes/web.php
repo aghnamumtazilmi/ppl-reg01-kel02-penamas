@@ -2,9 +2,11 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DistribusiController;
 use App\Http\Controllers\PemantauanDistribusiController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\PenerimaController;
+use App\Http\Controllers\PenyaluranController;
 use App\Http\Controllers\PaketBantuanController;
 use App\Http\Controllers\StokBantuanController;
 use App\Http\Controllers\StokMutasiController;
@@ -91,12 +93,23 @@ Route::middleware('auth')->group(function () {
     Route::get('/stok/mutasi/keluar', [StokMutasiController::class, 'createKeluar'])->name('stok-mutasi.create-keluar');
     Route::post('/stok/mutasi/keluar', [StokMutasiController::class, 'storeKeluar'])->name('stok-mutasi.store-keluar');
 
-    // 7. Rencana Distribusi (Placeholder Sprint 1)
-    Route::get('/distribusi', fn() => view('distribusi.index'))->name('penamas.distribusi.index');
+    // 7. Rencana Distribusi & Alur Pengajuan/Persetujuan (F-07 & F-08)
+    Route::get('/distribusi', [DistribusiController::class, 'index'])->name('penamas.distribusi.index');
+    Route::get('/distribusi/create', [DistribusiController::class, 'create'])->name('penamas.distribusi.create');
+    Route::post('/distribusi', [DistribusiController::class, 'store'])->name('penamas.distribusi.store');
+    Route::get('/distribusi/{distribusi}', [DistribusiController::class, 'show'])->name('penamas.distribusi.show');
+    Route::post('/distribusi/{distribusi}/ajukan', [DistribusiController::class, 'ajukan'])->name('penamas.distribusi.ajukan');
+    Route::post('/distribusi/{distribusi}/setujui', [DistribusiController::class, 'setujui'])->name('penamas.distribusi.setujui');
+    Route::post('/distribusi/{distribusi}/tolak', [DistribusiController::class, 'tolak'])->name('penamas.distribusi.tolak');
+    Route::post('/distribusi/{distribusi}/ajukan-kembali', [DistribusiController::class, 'ajukanKembali'])->name('penamas.distribusi.ajukan-kembali');
 
-    // 8. Penyaluran Bantuan (Sprint 2 Placeholder)
-    Route::get('/penyaluran', fn() => view('penyaluran.index'))->name('penamas.penyaluran.index');
-    Route::get('/daftar-penyaluran', fn() => redirect()->route('penamas.penyaluran.index'))->name('penyaluran.index');
+    // 8. Penyaluran Bantuan & Bukti Serah Terima (F-09 - PIC: Nayaka)
+    Route::get('/penyaluran', [PenyaluranController::class, 'index'])->name('penamas.penyaluran.index');
+    Route::get('/penyaluran-index', [PenyaluranController::class, 'index'])->name('penyaluran.index');
+    Route::get('/penyaluran/{distribusi}', [PenyaluranController::class, 'show'])->name('penyaluran.show');
+    Route::post('/penyaluran/{distribusi}/realisasi', [PenyaluranController::class, 'storeRealisasi'])->name('penyaluran.realisasi.store');
+    Route::post('/penyaluran/{distribusi}/upload-foto', [PenyaluranController::class, 'uploadFoto'])->name('penyaluran.foto.upload');
+    Route::delete('/penyaluran/{distribusi}/hapus-foto', [PenyaluranController::class, 'deleteFoto'])->name('penyaluran.foto.delete');
 
     // 8b. Pemantauan Status & Detail Penyaluran (F-12 / PBI-034, PBI-035, PBI-036 - PIC: Helmi Arif Zulfikar)
     Route::get('/pemantauan-distribusi', [PemantauanDistribusiController::class, 'index'])->name('penamas.pemantauan-distribusi.index');
