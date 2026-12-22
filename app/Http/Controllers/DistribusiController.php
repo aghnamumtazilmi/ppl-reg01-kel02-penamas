@@ -36,32 +36,64 @@ class DistribusiController extends Controller
     {
         $this->ensureCanManage();
 
-        $query = Distribusi::with(['paketBantuan', 'pembuat', 'penyetuju']);
+        $statusMeta = PemantauanDistribusiController::STATUS_META;
+        $allowedStatuses = array_keys($statusMeta);
+        $selectedStatus = $request->input('status');
+        $search = trim((string) $request->input('search', ''));
 
-        if ($request->filled('search')) {
-            $search = $request->input('search');
+        if ($selectedStatus && ! in_array($selectedStatus, $allowedStatuses, true)) {
+            $selectedStatus = null;
+        }
+
+        $query = Distribusi::with(['paketBantuan', 'pembuat', 'penyetuju', 'penyaluran'])
+            ->withCount(['penerima', 'petugas'])
+            ->latest('updated_at');
+
+        if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('kode', 'like', "%{$search}%")
                   ->orWhere('wilayah', 'like', "%{$search}%")
-                  ->orWhere('periode', 'like', "%{$search}%");
+                  ->orWhere('periode', 'like', "%{$search}%")
+                  ->orWhereHas('paketBantuan', function ($pq) use ($search) {
+                      $pq->where('nama', 'like', "%{$search}%");
+                  });
             });
         }
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->input('status'));
+        if ($selectedStatus) {
+            $query->where('status', $selectedStatus);
         }
 
-        $distribusiList = $query->latest()->paginate(10)->withQueryString();
+        $distribusiList = $query->paginate(10)->withQueryString();
+
+        $rawCounts = Distribusi::selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $statusCounts = [];
+        foreach ($allowedStatuses as $key) {
+            $statusCounts[$key] = (int) ($rawCounts[$key] ?? 0);
+        }
+        $totalSemua = array_sum($statusCounts);
 
         $stats = [
-            'total' => Distribusi::count(),
-            'draft' => Distribusi::where('status', 'draft')->count(),
-            'diajukan' => Distribusi::where('status', 'diajukan')->count(),
-            'disetujui' => Distribusi::where('status', 'disetujui')->count(),
-            'ditolak' => Distribusi::where('status', 'ditolak')->count(),
+            'total' => $totalSemua,
+            'draft' => $statusCounts['draft'] ?? 0,
+            'diajukan' => $statusCounts['diajukan'] ?? 0,
+            'disetujui' => $statusCounts['disetujui'] ?? 0,
+            'ditolak' => $statusCounts['ditolak'] ?? 0,
+            'disalurkan' => $statusCounts['disalurkan'] ?? 0,
         ];
 
-        return view('distribusi.index', compact('distribusiList', 'stats'));
+        return view('distribusi.index', compact(
+            'distribusiList',
+            'stats',
+            'statusMeta',
+            'statusCounts',
+            'totalSemua',
+            'selectedStatus',
+            'search'
+        ));
     }
 
     /**
@@ -205,8 +237,9 @@ class DistribusiController extends Controller
             'paketBantuan.komponen',
             'pembuat',
             'penyetuju',
-            'penerima',
-            'petugas',
+            'penerima' => fn ($q) => $q->orderBy('nama'),
+            'petugas' => fn ($q) => $q->orderBy('name'),
+            'penyaluran' => fn ($q) => $q->with('user')->latest('tanggal_penyaluran')->latest('created_at'),
         ]);
 
         $daftarPaket = collect();
@@ -224,12 +257,52 @@ class DistribusiController extends Controller
                 ->get();
         }
 
+        $statusMeta = PemantauanDistribusiController::STATUS_META;
+        $currentMeta = $statusMeta[$distribusi->status] ?? $statusMeta['draft'];
+        $galeriFoto = PemantauanDistribusiController::buildGaleriFoto($distribusi);
+        $timeline = PemantauanDistribusiController::buildApprovalTimeline($distribusi);
+
         return view('distribusi.show', compact(
             'distribusi',
             'daftarPaket',
             'daftarPenerima',
-            'daftarPetugas'
+            'daftarPetugas',
+            'currentMeta',
+            'statusMeta',
+            'galeriFoto',
+            'timeline'
         ));
+    }
+
+    /**
+     * F-12: Menghapus rencana distribusi yang masih berstatus Draf (khusus Admin).
+     */
+    public function destroy(Request $request, Distribusi $distribusi): RedirectResponse
+    {
+        $this->ensureCanManage();
+
+        if (! $request->user()?->isAdmin()) {
+            abort(403, 'Hanya Admin yang berhak menghapus draf rencana distribusi.');
+        }
+
+        if ($distribusi->status !== 'draft') {
+            return redirect()
+                ->route('penamas.distribusi.index')
+                ->with('error', "Rencana distribusi {$distribusi->kode} tidak dapat dihapus karena sudah berstatus '{$distribusi->status}'. Hanya rencana berstatus Draf yang dapat dihapus.");
+        }
+
+        $kode = $distribusi->kode;
+        $wilayah = $distribusi->wilayah;
+
+        DB::transaction(function () use ($distribusi) {
+            $distribusi->penerima()->detach();
+            $distribusi->petugas()->detach();
+            $distribusi->delete();
+        });
+
+        return redirect()
+            ->route('penamas.distribusi.index')
+            ->with('success', "Draf rencana distribusi {$kode} (Kec. {$wilayah}) berhasil dihapus.");
     }
 
     /**

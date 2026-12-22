@@ -11,6 +11,13 @@
         </a>
 
         @if($distribusi->status === 'draft' && auth()->user()?->isAdmin())
+            <button type="button"
+                    onclick="konfirmasiHapusDraft('{{ route('penamas.distribusi.destroy', $distribusi) }}', '{{ addslashes($distribusi->kode) }}', '{{ addslashes($distribusi->wilayah) }}')"
+                    class="btn btn-danger btn-sm"
+                    title="Hapus Draf Rencana">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style="width: 12px; height: 12px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span>Hapus Draf</span>
+            </button>
             <form id="formAjukanDetail" action="{{ route('penamas.distribusi.ajukan', $distribusi) }}" method="POST" style="margin: 0;">
                 @csrf
                 <button type="button"
@@ -35,17 +42,10 @@
                 <div style="font-family: monospace; font-size: 18px; font-weight: 700; color: var(--text-1); margin-top: 2px;">{{ $distribusi->kode }}</div>
             </div>
             <div>
-                @if($distribusi->status === 'disalurkan')
-                    <span class="badge badge-disalurkan" style="font-size: 12px; padding: 4px 10px;">Disalurkan</span>
-                @elseif($distribusi->status === 'disetujui')
-                    <span class="badge badge-disetujui" style="font-size: 12px; padding: 4px 10px;">Disetujui</span>
-                @elseif($distribusi->status === 'diajukan')
-                    <span class="badge badge-diajukan" style="font-size: 12px; padding: 4px 10px;">Diajukan</span>
-                @elseif($distribusi->status === 'ditolak')
-                    <span class="badge badge-ditolak" style="font-size: 12px; padding: 4px 10px;">Ditolak</span>
-                @else
-                    <span class="badge badge-draft" style="font-size: 12px; padding: 4px 10px;">Draft</span>
-                @endif
+                <span style="display:inline-flex; align-items:center; gap:6px; {{ $currentMeta['chip_style'] }} border-radius:9999px; padding:5px 12px; font-size:12px; font-weight:700;">
+                    <span style="width:7px; height:7px; border-radius:50%; background:{{ $currentMeta['dot_color'] }};"></span>
+                    <span>{{ $currentMeta['label'] }}</span>
+                </span>
             </div>
         </div>
 
@@ -300,10 +300,16 @@
     </script>
     @endif
 
-    <!-- Komposisi Paket & Tim Petugas -->
-    <div class="grid grid-2">
+    <!-- Komposisi Paket & Riwayat Jejak Persetujuan (F-12) -->
+    <div class="grid grid-2" style="align-items: start;">
         <div class="card p-6">
-            <h3 class="card-title" style="margin-bottom: 12px;">Komposisi Paket Bantuan</h3>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px;">
+                <div>
+                    <h3 class="card-title">Komposisi Paket Bantuan</h3>
+                    <div style="font-size: 12px; color: var(--text-3); margin-top: 2px;">{{ $distribusi->paketBantuan->nama ?? '-' }}</div>
+                </div>
+                <span class="stat-chip stat-chip-blue">{{ $distribusi->paketBantuan?->komponen?->count() ?? 0 }} Komponen</span>
+            </div>
             @if($distribusi->paketBantuan && $distribusi->paketBantuan->komponen->isNotEmpty())
                 <div class="table-wrap">
                     <table>
@@ -311,13 +317,15 @@
                             <tr>
                                 <th>Komoditas</th>
                                 <th style="text-align: right;">Takaran / Paket</th>
+                                <th style="text-align: right;">Total Kebutuhan ({{ number_format($distribusi->jumlah_penerima, 0, ',', '.') }} KPM)</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($distribusi->paketBantuan->komponen as $komp)
                             <tr>
-                                <td>{{ $komp->nama_barang }}</td>
-                                <td style="text-align: right; font-weight: 600;">{{ rtrim(rtrim(number_format($komp->jumlah, 2, ',', '.'), '0'), ',') }} {{ $komp->satuan }}</td>
+                                <td style="font-weight: 600;">{{ $komp->nama_barang }}</td>
+                                <td style="text-align: right; color: var(--text-2);">{{ rtrim(rtrim(number_format($komp->jumlah, 2, ',', '.'), '0'), ',') }} {{ $komp->satuan }}</td>
+                                <td style="text-align: right; font-family: monospace; font-weight: 700;">{{ rtrim(rtrim(number_format($komp->jumlah * $distribusi->jumlah_penerima, 2, ',', '.'), '0'), ',') }} {{ $komp->satuan }}</td>
                             </tr>
                             @endforeach
                         </tbody>
@@ -329,7 +337,90 @@
         </div>
 
         <div class="card p-6">
-            <h3 class="card-title" style="margin-bottom: 12px;">Petugas Lapangan Ditugaskan</h3>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 14px;">
+                <div>
+                    <h3 class="card-title">Riwayat Jejak Persetujuan</h3>
+                    <div style="font-size: 12px; color: var(--text-3); margin-top: 2px;">Kronologis pengajuan, penyetuju/peninjau, dan tanggal</div>
+                </div>
+                <span class="badge {{ $currentMeta['badge_class'] }}">{{ $currentMeta['label'] }}</span>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                @foreach($timeline as $idx => $step)
+                    @php
+                        $isPending = $step['state'] === 'pending';
+                        $isCurrent = $step['state'] === 'current';
+                        $isRejectedStep = $step['state'] === 'rejected';
+                    @endphp
+                    <div style="display: flex; gap: 12px; align-items: flex-start;">
+                        <div style="display: flex; flex-direction: column; align-items: center; flex-shrink: 0; padding-top: 2px;">
+                            <div style="width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; {{ $isPending ? 'background: var(--surface-2); color: var(--text-3); border: 1px solid var(--border);' : 'background: ' . $step['color'] . '; color: #ffffff;' }}">
+                                @if($isRejectedStep)
+                                    &times;
+                                @elseif($step['state'] === 'done')
+                                    &#10003;
+                                @else
+                                    {{ $idx + 1 }}
+                                @endif
+                            </div>
+                            @if(!$loop->last)
+                                <div style="width: 2px; height: 24px; margin-top: 4px; background: var(--border);"></div>
+                            @endif
+                        </div>
+
+                        <div style="flex: 1; background: var(--surface-2); border: 1px solid {{ $isCurrent ? $step['color'] : 'var(--border)' }}; border-radius: 10px; padding: 10px 12px; {{ $isPending ? 'opacity: 0.68;' : '' }}">
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                                <div style="font-size: 12.5px; font-weight: 700; color: var(--text-1);">{{ $step['title'] }}</div>
+                                <div style="font-size: 11px; font-weight: 600; color: var(--text-3);">{{ $step['timestamp'] }}</div>
+                            </div>
+                            <div style="font-size: 11.5px; color: var(--text-2); margin-top: 3px;">
+                                <strong style="color: var(--text-1);">{{ $step['actor'] }}</strong>
+                                @if($step['role'] !== '-')
+                                    <span style="color: var(--text-3);">({{ $step['role'] }})</span>
+                                @endif
+                            </div>
+                            <div style="font-size: 11.5px; color: var(--text-2); margin-top: 4px; line-height: 1.45;">
+                                {{ $step['note'] }}
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+
+    <!-- Tim Petugas & Daftar Warga Penerima Sasaran -->
+    <div class="grid grid-2" style="align-items: start;">
+        <div class="card p-6">
+            <h3 class="card-title" style="margin-bottom: 12px;">Daftar Warga Penerima Sasaran ({{ $distribusi->penerima->count() }} Terdaftar)</h3>
+            @if($distribusi->penerima->isNotEmpty())
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>NIK</th>
+                                <th>Nama Lengkap</th>
+                                <th>Kelurahan / Kec.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($distribusi->penerima as $warga)
+                            <tr>
+                                <td style="font-family: monospace;">{{ $warga->nik }}</td>
+                                <td style="font-weight: 600;">{{ $warga->nama }}</td>
+                                <td>{{ $warga->kelurahan }}, {{ $warga->kecamatan }}</td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <p style="font-size: 12.5px; color: var(--text-3);">Daftar KPM sasaran belum dipilih secara rinci pada rencana ini.</p>
+            @endif
+        </div>
+
+        <div class="card p-6">
+            <h3 class="card-title" style="margin-bottom: 12px;">Petugas Lapangan Ditugaskan ({{ $distribusi->petugas->count() }})</h3>
             @if($distribusi->petugas->isNotEmpty())
                 <div style="display: flex; flex-direction: column; gap: 8px;">
                     @foreach($distribusi->petugas as $ptg)
@@ -348,37 +439,101 @@
         </div>
     </div>
 
-    <!-- Daftar Penerima Sasaran -->
+    <!-- Galeri Foto Bukti Serah Terima (F-12) -->
     <div class="card p-6">
-        <h3 class="card-title" style="margin-bottom: 12px;">Daftar Warga Penerima Sasaran ({{ $distribusi->penerima->count() }} Terdaftar)</h3>
-        @if($distribusi->penerima->isNotEmpty())
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>NIK</th>
-                            <th>Nama Lengkap</th>
-                            <th>Kelurahan</th>
-                            <th>Kecamatan</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($distribusi->penerima as $warga)
-                        <tr>
-                            <td style="font-family: monospace;">{{ $warga->nik }}</td>
-                            <td style="font-weight: 600;">{{ $warga->nama }}</td>
-                            <td>{{ $warga->kelurahan }}</td>
-                            <td>{{ $warga->kecamatan }}</td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
+            <div>
+                <h3 class="card-title">Galeri Foto Bukti Serah Terima</h3>
+                <div style="font-size: 12px; color: var(--text-3); margin-top: 2px;">Dokumentasi lapangan penyerahan bantuan (klik foto untuk ukuran jelas)</div>
+            </div>
+            <span class="stat-chip stat-chip-blue">{{ $galeriFoto->count() }} Foto Terlampir</span>
+        </div>
+
+        @if($galeriFoto->isNotEmpty())
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px;">
+                @foreach($galeriFoto as $foto)
+                    <div style="background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column;">
+                        <button type="button"
+                                onclick='bukaLightbox(@json($foto))'
+                                title="Klik untuk memperbesar foto bukti"
+                                style="border: none; padding: 0; background: var(--surface); cursor: zoom-in; position: relative; display: block; width: 100%; height: 185px; overflow: hidden;">
+                            <img src="{{ $foto['url'] }}"
+                                 alt="Foto Bukti Serah Terima {{ $distribusi->kode }}"
+                                 style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                            <span style="position: absolute; right: 10px; bottom: 10px; background: rgba(24,24,27,0.8); color: #ffffff; font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
+                                Perbesar
+                            </span>
+                        </button>
+
+                        <div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; justify-content: space-between;">
+                            <div>
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px;">
+                                    <span style="font-size: 11px; font-weight: 700; color: var(--tag-blue-fg); background: var(--tag-blue-bg); border: 1px solid var(--tag-blue-border); border-radius: 6px; padding: 2px 8px;">
+                                        {{ number_format($foto['jumlah_disalurkan']) }} KPM / Paket
+                                    </span>
+                                    <span style="font-size: 11px; color: var(--text-3);">{{ $foto['tanggal_penyaluran'] }}</span>
+                                </div>
+                                <div style="font-size: 12px; color: var(--text-2); line-height: 1.45;">
+                                    {{ $foto['keterangan'] }}
+                                </div>
+                            </div>
+
+                            <div style="padding-top: 8px; margin-top: 4px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-3);">
+                                <span>Petugas: <strong style="color: var(--text-1);">{{ $foto['petugas'] }}</strong></span>
+                                <span>{{ $foto['waktu_catat'] }}</span>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @else
-            <p style="font-size: 12.5px; color: var(--text-3);">Daftar KPM sasaran belum dipilih secara rinci pada rencana ini.</p>
+            <div class="empty-state" style="padding: 28px 16px;">
+                <h3>Belum Ada Foto Bukti Serah Terima</h3>
+                <p>Galeri foto bukti serah terima akan tampil di sini setelah petugas menyelesaikan penyaluran dan mengunggah dokumentasi.</p>
+            </div>
         @endif
     </div>
 </div>
+
+<!-- Modal Lightbox Foto Bukti Serah Terima -->
+<div id="modalLightboxFoto" style="display:none; position:fixed; inset:0; z-index:9998; background:rgba(0,0,0,0.78); align-items:center; justify-content:center; padding:20px;">
+    <div class="card" style="width:100%; max-width:860px; border-radius:14px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+        <div style="padding:14px 20px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border);">
+            <div>
+                <div style="font-size:14px; font-weight:700; color:var(--text-1);">Dokumentasi Bukti Serah Terima ({{ $distribusi->kode }})</div>
+                <div style="font-size:11.5px; color:var(--text-3); margin-top:2px;" id="lightboxSubtitle">-</div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <a id="lightboxNewTab" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="border-radius:8px;">
+                    Buka Tab Baru
+                </a>
+                <button type="button" class="btn btn-primary btn-sm" style="border-radius:8px;" onclick="tutupLightbox()">
+                    Tutup
+                </button>
+            </div>
+        </div>
+
+        <div style="background:#09090b; padding:16px; text-align:center;">
+            <img id="lightboxImg" src="" alt="Preview Foto Bukti" style="max-width:100%; max-height:66vh; object-fit:contain; border-radius:8px; margin:0 auto;">
+        </div>
+
+        <div style="padding:14px 20px; background:var(--surface); display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; border-top:1px solid var(--border); font-size:12.5px;">
+            <div style="flex:1; min-width:220px;">
+                <div style="font-weight:700; color:var(--text-1); margin-bottom:2px;">Keterangan Penyerahan</div>
+                <div style="color:var(--text-2);" id="lightboxKeterangan">-</div>
+            </div>
+            <div style="text-align:right;">
+                <div style="font-size:11.5px; color:var(--text-3);">Waktu Penyerahan</div>
+                <div style="font-weight:700; color:var(--text-1);" id="lightboxWaktu">-</div>
+                <div style="font-size:11.5px; color:var(--text-2);" id="lightboxPetugas">-</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if($distribusi->status === 'draft' && auth()->user()?->isAdmin())
+    @include('pemantauan-distribusi.partials.delete-draft-modal')
+@endif
 
 <!-- Modal Konfirmasi Kustom (Seragam dengan Halaman Lain) -->
 <div id="modalKonfirmasiDetail" style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 16px;">
@@ -483,11 +638,36 @@ function eksekusiAksiDetail() {
     }
 }
 
+function bukaLightbox(foto) {
+    document.getElementById('lightboxImg').src = foto.url;
+    document.getElementById('lightboxNewTab').href = foto.url;
+    document.getElementById('lightboxSubtitle').textContent =
+        'Tanggal Penyaluran: ' + foto.tanggal_penyaluran + ' • Tercatat: ' + foto.waktu_catat;
+    document.getElementById('lightboxKeterangan').textContent = foto.keterangan;
+    document.getElementById('lightboxWaktu').textContent = foto.tanggal_penyaluran + ' (' + foto.waktu_catat + ')';
+    document.getElementById('lightboxPetugas').textContent =
+        'Oleh: ' + foto.petugas + ' (' + Number(foto.jumlah_disalurkan).toLocaleString('id-ID') + ' paket)';
+
+    document.getElementById('modalLightboxFoto').style.display = 'flex';
+}
+
+function tutupLightbox() {
+    const lightbox = document.getElementById('modalLightboxFoto');
+    if (lightbox) lightbox.style.display = 'none';
+}
+
+document.getElementById('modalLightboxFoto')?.addEventListener('click', function (e) {
+    if (e.target === this) tutupLightbox();
+});
+
 document.getElementById('modalKonfirmasiDetail')?.addEventListener('click', function(e) {
     if (e.target === this) tutupModalKonfirmasi();
 });
 document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') tutupModalKonfirmasi();
+    if (e.key === 'Escape') {
+        tutupModalKonfirmasi();
+        tutupLightbox();
+    }
 });
 </script>
 @endsection
