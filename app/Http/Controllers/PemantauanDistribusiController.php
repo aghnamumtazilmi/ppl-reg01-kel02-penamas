@@ -261,13 +261,13 @@ class PemantauanDistribusiController extends Controller
 
     /**
      * [F-12] Menghapus rencana distribusi yang masih berstatus Draf.
-     * Hanya aktor pengelola (Admin / Pimpinan) yang berhak dan status selain Draf ditolak.
+     * Hanya aktor Admin yang berhak dan status selain Draf ditolak (Pimpinan hanya memantau).
      */
     public function destroy(Request $request, int $id): RedirectResponse
     {
         $user = $request->user();
-        if ($user && ! $user->canManage()) {
-            abort(403, 'Hanya Admin dan Pimpinan yang berhak menghapus draf rencana distribusi.');
+        if (! $user || ! $user->isAdmin()) {
+            abort(403, 'Hanya Admin yang berhak menghapus draf rencana distribusi.');
         }
 
         $distribusi = Distribusi::findOrFail($id);

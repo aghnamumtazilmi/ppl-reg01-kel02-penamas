@@ -9,7 +9,7 @@
             <span style="width:7px; height:7px; border-radius:50%; background:{{ $currentMeta['dot_color'] }};"></span>
             <span>Status: {{ $currentMeta['label'] }}</span>
         </span>
-        @if($distribusi->status === 'draft')
+        @if($distribusi->status === 'draft' && auth()->user()?->isAdmin())
             <button type="button"
                     onclick="konfirmasiHapusDraft('{{ route('penamas.pemantauan-distribusi.destroy', $distribusi->id) }}', '{{ addslashes($distribusi->kode) }}', '{{ addslashes($distribusi->wilayah) }}')"
                     class="btn btn-danger"
@@ -388,7 +388,7 @@
     </div>
 </div>
 
-@if($distribusi->status === 'draft')
+@if($distribusi->status === 'draft' && auth()->user()?->isAdmin())
     @include('pemantauan-distribusi.partials.delete-draft-modal')
 @endif
 @endsection
