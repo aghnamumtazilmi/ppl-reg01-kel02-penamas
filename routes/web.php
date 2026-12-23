@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\PenyaluranController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -46,8 +47,10 @@ Route::middleware('auth')->group(function () {
     // 7. Rencana Distribusi (Placeholder - siap diisi PIC Rencana Distribusi)
     Route::get('/distribusi', fn() => view('distribusi.index'))->name('penamas.distribusi.index');
 
-    // 8. Penyaluran Bantuan (Placeholder - siap diisi PIC Penyaluran)
-    Route::get('/penyaluran', fn() => view('penyaluran.index'))->name('penamas.penyaluran.index');
+    // 8. Penyaluran Bantuan & Sinkronisasi Stok Otomatis (F-09 & F-10)
+    Route::get('/penyaluran', [PenyaluranController::class, 'index'])->name('penamas.penyaluran.index');
+    Route::get('/penyaluran/{distribusi}', [PenyaluranController::class, 'show'])->name('penamas.penyaluran.show');
+    Route::post('/penyaluran/{distribusi}', [PenyaluranController::class, 'store'])->name('penamas.penyaluran.store');
 
     // 9. Laporan (Placeholder - siap diisi PIC Laporan)
     Route::get('/laporan', fn() => view('laporan.index'))->name('penamas.laporan.index');
