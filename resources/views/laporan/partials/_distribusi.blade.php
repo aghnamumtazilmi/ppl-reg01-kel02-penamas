@@ -110,7 +110,7 @@
     <div class="card">
         <div class="card-header" style="flex-wrap: wrap; gap: 8px;">
             <div>
-                <div class="card-title">Laporan Distribusi & Realisasi Penyaluran</div>
+                <div class="card-title">Laporan Distribusi &amp; Realisasi Penyaluran</div>
                 <div class="card-sub">
                     @if($tanggalAwal !== '' || $tanggalAkhir !== '')
                         Periode: {{ $tanggalAwal !== '' ? \Carbon\Carbon::parse($tanggalAwal)->translatedFormat('d M Y') : 'Awal' }}

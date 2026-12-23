@@ -104,6 +104,12 @@
         opacity: 0.45;
         cursor: not-allowed;
     }
+    .sync-summary-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+    }
     /* Pagination compatibility */
     nav[role="navigation"] {
         display: flex;
@@ -138,6 +144,29 @@
 
 @section('content')
 <div style="display: flex; flex-direction: column; gap: 18px;">
+
+    <!-- Notifikasi Rincian Pemotongan & Sisa Stok Setelah Disimpan (F-10) -->
+    @if(session('stok_sync_summary'))
+        <div class="card" style="border-color: var(--tag-green-border); background: var(--tag-green-bg);">
+            <div class="card-body">
+                <div style="font-weight: 700; font-size: 13.5px; color: var(--tag-green-fg); margin-bottom: 4px;">
+                    Ringkasan Pemotongan Saldo Stok Gudang Otomatis
+                </div>
+                <div style="font-size: 12px; color: var(--tag-green-fg);">
+                    Saldo stok gudang telah dipotong dan dicatat ke riwayat mutasi keluar untuk distribusi <strong>{{ $distribusi->kode }}</strong>:
+                </div>
+                <div class="sync-summary-list">
+                    @foreach(session('stok_sync_summary') as $ringkas)
+                        <span class="stat-chip stat-chip-green" style="font-size: 11.5px; padding: 4px 10px;">
+                            <strong>{{ $ringkas['nama_barang'] }}</strong>:
+                            -{{ number_format($ringkas['jumlah_terpotong'], 0, ',', '.') }} {{ $ringkas['satuan'] }}
+                            (Sisa: {{ number_format($ringkas['sisa_stok'], 0, ',', '.') }} {{ $ringkas['satuan'] }})
+                        </span>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    @endif
 
     <!-- Notifikasi Validasi Error -->
     @if (isset($errors) && $errors->any())
@@ -266,6 +295,79 @@
         @if($daftarPenerima->hasPages())
             <div style="padding: 12px 18px; border-top: 1px solid var(--border);">
                 {{ $daftarPenerima->links() }}
+            </div>
+        @endif
+    </div>
+
+    <!-- 2.5. [F-10 / PBI-028] Kalkulasi Otomatis Kebutuhan Barang Gudang -->
+    <div class="card">
+        <div class="card-header" style="flex-wrap: wrap; gap: 8px;">
+            <div>
+                <h3 class="card-title">Kalkulasi Otomatis Kebutuhan Barang Gudang</h3>
+                <p class="card-sub">Sistem mengalikan takaran komponen paket dengan jumlah paket yang disalurkan untuk memvalidasi ketersediaan stok</p>
+            </div>
+            <span class="stat-chip {{ $semuaStokCukup ? 'stat-chip-green' : 'stat-chip-rose' }}" id="statusKecukupanBadge">
+                {{ $semuaStokCukup ? 'Stok Gudang Mencukupi' : 'Ada Komoditas Tidak Mencukupi' }}
+            </span>
+        </div>
+
+        @if($kalkulasiKebutuhan->isEmpty())
+            <div class="empty-state">
+                <h3>Belum Ada Komponen Barang pada Paket</h3>
+                <p>Paket bantuan ini tidak memiliki rincian komponen barang untuk dikalkulasi.</p>
+            </div>
+        @else
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 48px; text-align: center;">No</th>
+                            <th>Nama Komoditas Barang</th>
+                            <th style="text-align: center;">Takaran / Paket</th>
+                            <th style="text-align: center;">Jumlah Disalurkan</th>
+                            <th style="text-align: center;">Total Kebutuhan Keluar</th>
+                            <th style="text-align: center;">Stok Gudang Saat Ini</th>
+                            <th style="text-align: center;">Estimasi Sisa Stok</th>
+                            <th style="text-align: center;">Ketersediaan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabelKalkulasiBody">
+                        @foreach($kalkulasiKebutuhan as $index => $item)
+                            <tr class="baris-kalkulasi"
+                                data-takaran="{{ $item['takaran_per_paket'] }}"
+                                data-stok="{{ $item['stok_tersedia'] }}"
+                                data-terdaftar="{{ $item['stok_terdaftar'] ? '1' : '0' }}"
+                                data-satuan="{{ $item['satuan'] }}">
+                                <td style="text-align: center; color: var(--text-3); font-weight: 600;">{{ $index + 1 }}</td>
+                                <td><strong>{{ $item['nama_barang'] }}</strong></td>
+                                <td style="text-align: center;">
+                                    {{ rtrim(rtrim(number_format($item['takaran_per_paket'], 2, ',', '.'), '0'), ',') }} {{ $item['satuan'] }}
+                                </td>
+                                <td style="text-align: center; font-weight: 600;" class="kolom-qty-salur">
+                                    {{ number_format($item['jumlah_disalurkan'], 0, ',', '.') }} paket
+                                </td>
+                                <td style="text-align: center; font-weight: 700; color: var(--tag-blue-fg);" class="kolom-total-keluar">
+                                    {{ number_format($item['jumlah_keluar'], 0, ',', '.') }} {{ $item['satuan'] }}
+                                </td>
+                                <td style="text-align: center; font-weight: 600;">
+                                    {{ $item['stok_terdaftar'] ? number_format($item['stok_tersedia'], 0, ',', '.') . ' ' . $item['satuan_gudang'] : 'Belum Terdaftar' }}
+                                </td>
+                                <td style="text-align: center; font-weight: 600;" class="kolom-sisa-stok">
+                                    {{ $item['cukup'] ? number_format($item['sisa_setelah_salur'], 0, ',', '.') . ' ' . $item['satuan_gudang'] : '-' }}
+                                </td>
+                                <td style="text-align: center;" class="kolom-status-stok">
+                                    @if(!$item['stok_terdaftar'])
+                                        <span class="badge badge-ditolak">Belum Ada di Gudang</span>
+                                    @elseif($item['cukup'])
+                                        <span class="badge badge-aktif">Stok Cukup</span>
+                                    @else
+                                        <span class="badge badge-nonaktif">Kurang {{ number_format($item['kekurangan'], 0, ',', '.') }} {{ $item['satuan'] }}</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
         @endif
     </div>
@@ -497,7 +599,8 @@
                             </label>
                             <div style="position: relative;">
                                 <input type="number" name="jumlah_disalurkan" id="jumlah_disalurkan" min="1"
-                                    value="{{ old('jumlah_disalurkan', $distribusi->penerima->count() ?: 1) }}"
+                                    value="{{ $jumlahDefault }}"
+                                    {{ $distribusi->jumlah_penerima > 0 ? 'max=' . $distribusi->jumlah_penerima : '' }}
                                     class="form-input" style="padding-right: 60px;">
                                 <span style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 11.5px; font-weight: 600; color: var(--text-3); pointer-events: none;">
                                     Paket
@@ -573,6 +676,57 @@
             </div>
         </div>
     @endif
+
+    <!-- 4. [F-10 / PBI-030] Riwayat Mutasi Keluar Otomatis -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Riwayat Mutasi Keluar Otomatis ({{ $distribusi->kode }})</h3>
+                <p class="card-sub">Catatan audit pengurangan stok gudang beserta identitas petugas pencatat penyaluran</p>
+            </div>
+            <span class="stat-chip stat-chip-blue">{{ $riwayatMutasi->count() }} Log Mutasi</span>
+        </div>
+
+        @if($riwayatMutasi->isEmpty())
+            <div class="empty-state">
+                <h3>Belum Ada Mutasi Keluar Tercatat</h3>
+                <p>Riwayat mutasi keluar otomatis akan muncul setelah realisasi penyaluran bantuan disimpan.</p>
+            </div>
+        @else
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 48px; text-align: center;">No</th>
+                            <th>Komoditas Barang</th>
+                            <th style="text-align: center;">Tipe Mutasi</th>
+                            <th style="text-align: center;">Jumlah Keluar</th>
+                            <th>Petugas Pencatat</th>
+                            <th>Keterangan Audit</th>
+                            <th>Waktu Tercatat</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($riwayatMutasi as $idx => $mutasi)
+                            <tr>
+                                <td style="text-align: center; color: var(--text-3); font-weight: 600;">{{ $idx + 1 }}</td>
+                                <td><strong>{{ $mutasi->stokBantuan->nama_barang ?? '-' }}</strong></td>
+                                <td style="text-align: center;"><span class="badge badge-keluar">Keluar</span></td>
+                                <td style="text-align: center; font-weight: 700; color: var(--tag-red-fg);">
+                                    -{{ number_format($mutasi->jumlah, 0, ',', '.') }} {{ $mutasi->stokBantuan->satuan ?? '' }}
+                                </td>
+                                <td style="font-weight: 600;">{{ $mutasi->user->name ?? '-' }}</td>
+                                <td style="font-size: 12px; color: var(--text-2);">{{ $mutasi->keterangan }}</td>
+                                <td style="font-size: 11.5px; color: var(--text-3);">
+                                    {{ $mutasi->created_at?->translatedFormat('d M Y, H:i') }}
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
 
 </div>
 
@@ -691,5 +845,53 @@
     document.getElementById('modalHapusFoto')?.addEventListener('click', function(e) {
         if (e.target === this) tutupModalHapusFoto();
     });
+
+    (function() {
+        const qtyInput = document.getElementById('jumlah_disalurkan');
+        const rows = document.querySelectorAll('#tabelKalkulasiBody .baris-kalkulasi');
+        const statusBadge = document.getElementById('statusKecukupanBadge');
+        if (!qtyInput || rows.length === 0) return;
+
+        function perbaruiKalkulasi() {
+            const qty = Math.max(0, parseInt(qtyInput.value || '0', 10));
+            let semuaCukup = true;
+
+            rows.forEach((row) => {
+                const takaran = parseFloat(row.dataset.takaran || '0');
+                const stok = parseInt(row.dataset.stok || '0', 10);
+                const terdaftar = row.dataset.terdaftar === '1';
+                const satuan = row.dataset.satuan || '';
+
+                const raw = Math.round(takaran * qty * 10000) / 10000;
+                const keluar = Math.abs(raw - Math.round(raw)) < 0.0001 ? Math.round(raw) : Math.ceil(raw);
+
+                row.querySelector('.kolom-qty-salur').textContent = qty.toLocaleString('id-ID') + ' paket';
+                row.querySelector('.kolom-total-keluar').textContent = keluar.toLocaleString('id-ID') + ' ' + satuan;
+
+                const sisaCell = row.querySelector('.kolom-sisa-stok');
+                const statusCell = row.querySelector('.kolom-status-stok');
+
+                if (!terdaftar) {
+                    semuaCukup = false;
+                    sisaCell.textContent = '-';
+                    statusCell.innerHTML = '<span class="badge badge-ditolak">Belum Ada di Gudang</span>';
+                } else if (stok >= keluar) {
+                    sisaCell.textContent = (stok - keluar).toLocaleString('id-ID') + ' ' + satuan;
+                    statusCell.innerHTML = '<span class="badge badge-aktif">Stok Cukup</span>';
+                } else {
+                    semuaCukup = false;
+                    sisaCell.textContent = '-';
+                    statusCell.innerHTML = '<span class="badge badge-nonaktif">Kurang ' + (keluar - stok).toLocaleString('id-ID') + ' ' + satuan + '</span>';
+                }
+            });
+
+            if (statusBadge) {
+                statusBadge.className = 'stat-chip ' + (semuaCukup ? 'stat-chip-green' : 'stat-chip-rose');
+                statusBadge.textContent = semuaCukup ? 'Stok Gudang Mencukupi' : 'Ada Komoditas Tidak Mencukupi';
+            }
+        }
+
+        qtyInput.addEventListener('input', perbaruiKalkulasi);
+    })();
 </script>
 @endpush

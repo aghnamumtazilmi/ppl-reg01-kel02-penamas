@@ -3,17 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\Distribusi;
-use App\Models\Penyaluran;
-use App\Models\StokBantuan;
-use App\Models\StokMutasi;
 use App\Models\User;
+use App\Services\SinkronisasiStokService;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
-use RuntimeException;
+use Throwable;
 
 class PenyaluranController extends Controller
 {
+    public function __construct(private readonly SinkronisasiStokService $sinkronisasiStokService)
+    {
+    }
     /**
      * [PBI-025] AC 1: Melihat daftar tugas pembagian bantuan berstatus 'disetujui'
      * yang menugaskan petugas terkait.
@@ -50,15 +50,36 @@ class PenyaluranController extends Controller
      */
     public function show($id)
     {
-        $distribusi = Distribusi::with(['paketBantuan', 'petugas', 'pembuat', 'penyetuju', 'realisasi.user'])
-            ->findOrFail($id);
+        $distribusi = Distribusi::with([
+            'paketBantuan.komponen',
+            'petugas',
+            'pembuat',
+            'penyetuju',
+            'realisasi.user',
+        ])->findOrFail($id);
 
         $this->authorizePenyaluranAccess($distribusi);
 
         // [PBI-025] Kriteria 2: Ambil daftar nama warga (KPM) yang wajib menerima bantuan
         $daftarPenerima = $distribusi->penerima()->paginate(15);
 
-        return view('penyaluran.show', compact('distribusi', 'daftarPenerima'));
+        // [F-10 / PBI-028 & PBI-030] Hitung kebutuhan komoditas & muat riwayat mutasi keluar otomatis
+        $jumlahDefault = (int) old(
+            'jumlah_disalurkan',
+            $distribusi->penerima->count() ?: ($distribusi->jumlah_penerima ?: 1)
+        );
+        $kalkulasiKebutuhan = $this->sinkronisasiStokService->hitungKebutuhan($distribusi, $jumlahDefault);
+        $semuaStokCukup = $kalkulasiKebutuhan->every(fn (array $item) => $item['cukup'] === true);
+        $riwayatMutasi = $this->sinkronisasiStokService->riwayatMutasiDistribusi($distribusi);
+
+        return view('penyaluran.show', compact(
+            'distribusi',
+            'daftarPenerima',
+            'jumlahDefault',
+            'kalkulasiKebutuhan',
+            'semuaStokCukup',
+            'riwayatMutasi'
+        ));
     }
 
     /**
@@ -95,38 +116,21 @@ class PenyaluranController extends Controller
             ? $this->simpanFotoBukti($request->file('foto_bukti'), $distribusi->id)
             : null;
 
-        // Dapatkan ID petugas yang mencatat
-        $userId = $this->resolveActorUserId($distribusi);
+        // Dapatkan aktor pencatat realisasi & mutasi stok
+        $actor = $this->resolveActorUser($distribusi);
 
         try {
-            $ringkasanStok = DB::transaction(function () use ($distribusi, $validated, $fotoPath, $userId): array {
-                // [PBI-026 & PBI-027] Simpan rekaman realisasi penyerahan beserta path foto bukti
-                Penyaluran::create([
-                    'distribusi_id'      => $distribusi->id,
+            $hasil = $this->sinkronisasiStokService->prosesPenyaluranDanPotongStok(
+                $distribusi,
+                [
                     'tanggal_penyaluran' => $validated['tanggal_penyaluran'],
-                    'jumlah_disalurkan'  => $validated['jumlah_disalurkan'],
+                    'jumlah_disalurkan'  => (int) $validated['jumlah_disalurkan'],
                     'keterangan'         => $validated['keterangan'] ?? null,
                     'foto_bukti'         => $fotoPath,
-                    'user_id'            => $userId,
-                ]);
-
-                // [PBI-026] Kriteria 2: Status rencana distribusi otomatis berubah menjadi 'disalurkan'
-                $distribusi->update([
-                    'status' => 'disalurkan',
-                ]);
-
-                // Pengurangan stok & mutasi keluar otomatis tercatat setelah disalurkan dan bukti foto dikirim
-                if ($fotoPath) {
-                    return $this->sinkronkanStokPenyaluran(
-                        $distribusi,
-                        (int) $validated['jumlah_disalurkan'],
-                        (int) $userId
-                    );
-                }
-
-                return [];
-            });
-        } catch (RuntimeException $e) {
+                ],
+                $actor
+            );
+        } catch (Throwable $e) {
             if ($fotoPath && file_exists(public_path($fotoPath))) {
                 @unlink(public_path($fotoPath));
             }
@@ -136,17 +140,18 @@ class PenyaluranController extends Controller
                 ->with('error', $e->getMessage());
         }
 
-        if ($fotoPath) {
-            $infoMutasi = $ringkasanStok !== []
-                ? ' Stok gudang & mutasi keluar otomatis diperbarui: ' . implode(', ', $ringkasanStok) . '.'
-                : '';
+        $ringkasan = $hasil['ringkasan_stok'];
+        $detailPotongan = $ringkasan
+            ->map(fn (array $item) => "{$item['nama_barang']} (-{$item['jumlah_terpotong']} {$item['satuan']}, sisa: {$item['sisa_stok']} {$item['satuan']})")
+            ->implode('; ');
 
-            return redirect()->route('penyaluran.show', $distribusi->id)
-                ->with('success', 'Realisasi penyerahan bantuan dan foto dokumentasi berhasil dicatat! Status distribusi resmi berubah menjadi Disalurkan.' . $infoMutasi);
-        }
+        $pesanSukses = $ringkasan->isNotEmpty()
+            ? "Realisasi penyerahan berhasil dicatat dan stok gudang terpotong otomatis: {$detailPotongan}."
+            : 'Realisasi penyerahan bantuan berhasil dicatat dan status resmi berubah menjadi Disalurkan.';
 
         return redirect()->route('penyaluran.show', $distribusi->id)
-            ->with('success', 'Realisasi penyerahan berhasil dicatat (Status: Disalurkan). Silakan unggah foto bukti serah terima agar pengurangan stok dan mutasi keluar tercatat otomatis.');
+            ->with('success', $pesanSukses)
+            ->with('stok_sync_summary', $ringkasan->all());
     }
 
     /**
@@ -172,28 +177,27 @@ class PenyaluranController extends Controller
         $fotoPath = $this->simpanFotoBukti($request->file('foto_bukti'), $distribusi->id);
 
         $oldFotoPath = $distribusi->realisasi?->foto_bukti ? public_path($distribusi->realisasi->foto_bukti) : null;
-        $userId = $this->resolveActorUserId($distribusi);
+        $actor = $this->resolveActorUser($distribusi);
+        $ringkasan = collect();
 
         try {
-            $ringkasanStok = DB::transaction(function () use ($distribusi, $fotoPath, $userId): array {
-                if ($distribusi->realisasi) {
-                    $distribusi->realisasi->update(['foto_bukti' => $fotoPath]);
-                    $jumlahPaket = (int) $distribusi->realisasi->jumlah_disalurkan;
-                } else {
-                    $jumlahPaket = (int) ($distribusi->penerima()->count() ?: 1);
-                    Penyaluran::create([
-                        'distribusi_id'      => $distribusi->id,
+            if ($distribusi->realisasi) {
+                $distribusi->realisasi->update(['foto_bukti' => $fotoPath]);
+            } else {
+                $jumlahPaket = (int) ($distribusi->penerima()->count() ?: ($distribusi->jumlah_penerima ?: 1));
+                $hasil = $this->sinkronisasiStokService->prosesPenyaluranDanPotongStok(
+                    $distribusi,
+                    [
                         'tanggal_penyaluran' => now()->toDateString(),
                         'jumlah_disalurkan'  => $jumlahPaket,
+                        'keterangan'         => null,
                         'foto_bukti'         => $fotoPath,
-                        'user_id'            => $userId,
-                    ]);
-                    $distribusi->update(['status' => 'disalurkan']);
-                }
-
-                return $this->sinkronkanStokPenyaluran($distribusi, $jumlahPaket, (int) $userId);
-            });
-        } catch (RuntimeException $e) {
+                    ],
+                    $actor
+                );
+                $ringkasan = $hasil['ringkasan_stok'];
+            }
+        } catch (Throwable $e) {
             if (file_exists(public_path($fotoPath))) {
                 @unlink(public_path($fotoPath));
             }
@@ -201,17 +205,27 @@ class PenyaluranController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        // Hapus file lama hanya setelah transaksi DB berhasil commit
+        // Hapus file lama hanya setelah pembaruan berhasil
         if ($oldFotoPath && $oldFotoPath !== public_path($fotoPath) && file_exists($oldFotoPath)) {
             @unlink($oldFotoPath);
         }
 
-        $infoMutasi = $ringkasanStok !== []
-            ? ' Pengurangan stok & catatan mutasi keluar otomatis tercatat: ' . implode(', ', $ringkasanStok) . '.'
+        $detailPotongan = $ringkasan
+            ->map(fn (array $item) => "{$item['nama_barang']} (-{$item['jumlah_terpotong']} {$item['satuan']}, sisa: {$item['sisa_stok']} {$item['satuan']})")
+            ->implode('; ');
+
+        $infoMutasi = $detailPotongan !== ''
+            ? " Pengurangan stok & catatan mutasi keluar otomatis tercatat: {$detailPotongan}."
             : '';
 
-        return redirect()->route('penyaluran.show', $distribusi->id)
+        $redirect = redirect()->route('penyaluran.show', $distribusi->id)
             ->with('success', 'Foto dokumentasi bukti serah terima berhasil diunggah dan tersimpan aman!' . $infoMutasi);
+
+        if ($ringkasan->isNotEmpty()) {
+            $redirect->with('stok_sync_summary', $ringkasan->all());
+        }
+
+        return $redirect;
     }
 
     /**
@@ -231,79 +245,14 @@ class PenyaluranController extends Controller
     }
 
     /**
-     * Menentukan ID pengguna pencatat realisasi dan mutasi stok.
+     * Menentukan pengguna pencatat realisasi dan mutasi stok.
      */
-    private function resolveActorUserId(Distribusi $distribusi): int
+    private function resolveActorUser(Distribusi $distribusi): User
     {
-        return (int) (
-            auth()->id()
-            ?? optional(User::where('role', 'petugas')->first())->id
-            ?? $distribusi->dibuat_oleh
-            ?? User::value('id')
-        );
-    }
-
-    /**
-     * Memotong stok gudang dan mencatat mutasi keluar otomatis saat penyaluran selesai
-     * serta foto bukti telah dikirim (idempoten per distribusi agar tidak dobel potong).
-     */
-    private function sinkronkanStokPenyaluran(Distribusi $distribusi, int $jumlahPaket, int $userId): array
-    {
-        $prefixTag = "[Penyaluran {$distribusi->kode}]";
-        $sudahTercatat = StokMutasi::where('tipe', 'keluar')
-            ->where('keterangan', 'like', $prefixTag . '%')
-            ->exists();
-
-        if ($sudahTercatat) {
-            return [];
-        }
-
-        $distribusi->loadMissing('paketBantuan.komponen');
-        $paket = $distribusi->paketBantuan;
-        if (! $paket || $paket->komponen->isEmpty()) {
-            return [];
-        }
-
-        $ringkasan = [];
-        $komponenUrut = $paket->komponen->sortBy(fn ($item) => mb_strtolower(trim($item->nama_barang)));
-
-        foreach ($komponenUrut as $komponen) {
-            $kebutuhan = (int) ceil(round((float) $komponen->jumlah * $jumlahPaket, 4));
-            if ($kebutuhan <= 0) {
-                continue;
-            }
-
-            $stok = StokBantuan::whereRaw('LOWER(TRIM(nama_barang)) = ?', [mb_strtolower(trim($komponen->nama_barang))])
-                ->lockForUpdate()
-                ->first();
-
-            if (! $stok) {
-                throw new RuntimeException(
-                    "Komoditas \"{$komponen->nama_barang}\" tidak ditemukan pada stok gudang. Pastikan nama barang pada paket bantuan sesuai data stok gudang."
-                );
-            }
-
-            if ($stok->jumlah < $kebutuhan) {
-                throw new RuntimeException(
-                    "Stok gudang \"{$stok->nama_barang}\" tidak mencukupi (tersedia {$stok->jumlah} {$stok->satuan}, dibutuhkan {$kebutuhan} {$stok->satuan} untuk {$jumlahPaket} paket). Penyaluran dibatalkan agar stok tetap akurat."
-                );
-            }
-
-            $stok->decrement('jumlah', $kebutuhan);
-            $stok->refresh();
-
-            StokMutasi::create([
-                'stok_bantuan_id' => $stok->id,
-                'tipe'            => 'keluar',
-                'jumlah'          => $kebutuhan,
-                'keterangan'      => "{$prefixTag} Pengeluaran otomatis {$jumlahPaket} paket ({$paket->nama}) ke {$distribusi->wilayah}",
-                'user_id'         => $userId,
-            ]);
-
-            $ringkasan[] = "{$stok->nama_barang} -{$kebutuhan} {$stok->satuan} (sisa {$stok->jumlah} {$stok->satuan})";
-        }
-
-        return $ringkasan;
+        return auth()->user()
+            ?? User::where('role', 'petugas')->first()
+            ?? User::find($distribusi->dibuat_oleh)
+            ?? User::firstOrFail();
     }
 
     /**

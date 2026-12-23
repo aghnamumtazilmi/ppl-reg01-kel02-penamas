@@ -66,7 +66,7 @@
 
                 <div class="filter-field filter-field-grow">
                     <label for="filter-stok-search" class="form-label" style="margin-bottom: 2px;">Cari Nama Komoditas / Satuan</label>
-                    <input id="filter-stok-search" type="text" name="stok_search" value="{{ $stokSearch }}" class="form-input" placeholder="Contoh: Beras, Minyak Goreng, kg...">
+                    <input id="filter-stok-search" type="text" name="stok_search" value="{{ $stokSearch }}" class="form-input" placeholder="Contoh: Beras, Gula Pasir, kg...">
                 </div>
 
                 <div style="display: flex; gap: 6px;">
