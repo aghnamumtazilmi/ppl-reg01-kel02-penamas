@@ -7,6 +7,8 @@ use App\Models\PaketBantuan;
 use App\Models\KomponenBantuan;
 use App\Models\StokBantuan;
 use App\Models\Penerima;
+use App\Models\Distribusi;
+use App\Models\Penyaluran;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -113,5 +115,157 @@ class DatabaseSeeder extends Seeder
         StokBantuan::firstOrCreate(['nama_barang' => 'Minyak Goreng'], ['satuan' => 'liter', 'jumlah' => 200]);
         StokBantuan::firstOrCreate(['nama_barang' => 'Gula Pasir'], ['satuan' => 'kg', 'jumlah' => 150]);
         StokBantuan::firstOrCreate(['nama_barang' => 'Tepung Terigu'], ['satuan' => 'kg', 'jumlah' => 100]);
+        StokBantuan::firstOrCreate(['nama_barang' => 'Garam Beryodium'], ['satuan' => 'bungkus', 'jumlah' => 8]); // Contoh stok menipis (<=10)
+
+        // ─── Sample Rencana Distribusi (Untuk Dashboard & Penyaluran) ───
+        $admin = User::where('role', 'admin')->first();
+        $pimpinan = User::where('role', 'pimpinan')->first();
+
+        // 1. Rencana status Diajukan (PBI-014: Menunggu Persetujuan Pimpinan)
+        $distDiajukan = Distribusi::firstOrCreate(
+            ['kode' => 'DIST-20261124-0001'],
+            [
+                'periode' => 'November 2026',
+                'wilayah' => 'Purwokerto Selatan',
+                'paket_bantuan_id' => $paket1->id,
+                'jumlah_penerima' => 35,
+                'status' => 'diajukan',
+                'catatan' => 'Bantuan sembako tahap awal wilayah Purwokerto Selatan',
+                'dibuat_oleh' => $admin?->id,
+                'tanggal_pengajuan' => now()->subHours(2),
+            ]
+        );
+
+        // 2. Rencana status Disalurkan (PBI-015: Aktivitas Selesai)
+        $distDisalurkan = Distribusi::firstOrCreate(
+            ['kode' => 'DIST-20261120-0002'],
+            [
+                'periode' => 'November 2026',
+                'wilayah' => 'Sokaraja',
+                'paket_bantuan_id' => $paket1->id,
+                'jumlah_penerima' => 50,
+                'status' => 'disalurkan',
+                'catatan' => 'Penyaluran sembako darurat Sokaraja',
+                'catatan_persetujuan' => 'Disetujui penuh untuk percepatan penyaluran wilayah Sokaraja.',
+                'dibuat_oleh' => $admin?->id,
+                'disetujui_oleh' => $pimpinan?->id,
+                'tanggal_pengajuan' => now()->subDays(4),
+                'tanggal_persetujuan' => now()->subDays(3),
+            ]
+        );
+
+        // 3. Rencana status Disetujui (PBI-015: Siap Disalurkan)
+        $distDisetujui = Distribusi::firstOrCreate(
+            ['kode' => 'DIST-20261122-0003'],
+            [
+                'periode' => 'November 2026',
+                'wilayah' => 'Purwokerto Timur',
+                'paket_bantuan_id' => $paket2->id,
+                'jumlah_penerima' => 20,
+                'status' => 'disetujui',
+                'catatan' => 'Penyaluran paket B untuk lansia dan keluarga prasejahtera',
+                'catatan_persetujuan' => 'Silakan tim petugas segera melakukan penyaluran ke KPM prioritas.',
+                'dibuat_oleh' => $admin?->id,
+                'disetujui_oleh' => $pimpinan?->id,
+                'tanggal_pengajuan' => now()->subDays(2),
+                'tanggal_persetujuan' => now()->subDays(1),
+            ]
+        );
+
+        // 4. Rencana status Draft
+        Distribusi::firstOrCreate(
+            ['kode' => 'DIST-20261124-0004'],
+            [
+                'periode' => 'Desember 2026',
+                'wilayah' => 'Banyumas',
+                'paket_bantuan_id' => $paket1->id,
+                'jumlah_penerima' => 45,
+                'status' => 'draft',
+                'catatan' => 'Draf alokasi bantuan akhir tahun',
+                'dibuat_oleh' => $admin?->id,
+            ]
+        );
+
+        // 5. Rencana status Ditolak (Untuk kelengkapan status F-12 / PBI-034)
+        $distDitolak = Distribusi::firstOrCreate(
+            ['kode' => 'DIST-20261121-0005'],
+            [
+                'periode' => 'November 2026',
+                'wilayah' => 'Ajibarang',
+                'paket_bantuan_id' => $paket2->id,
+                'jumlah_penerima' => 60,
+                'status' => 'ditolak',
+                'catatan' => 'Usulan bantuan tambahan wilayah Ajibarang',
+                'catatan_persetujuan' => 'Kuota melebihi batas stok Beras di gudang, mohon sesuaikan jumlah KPM.',
+                'dibuat_oleh' => $admin?->id,
+                'disetujui_oleh' => $pimpinan?->id,
+                'tanggal_pengajuan' => now()->subDays(3),
+                'tanggal_persetujuan' => now()->subDays(2),
+            ]
+        );
+
+        // ─── Relasi Alokasi Warga (KPM), Tim Petugas, & Galeri Foto (F-12: PBI-035 & PBI-036) ───
+        $petugas1 = User::where('email', 'petugas@penamas.test')->first();
+        $petugas2 = User::where('email', 'petugas2@penamas.test')->first();
+        $petugas3 = User::where('email', 'petugas3@penamas.test')->first();
+
+        $penerimaSokaraja = Penerima::where('kecamatan', 'Sokaraja')->pluck('id')->all();
+        $penerimaPwtTimur = Penerima::where('kecamatan', 'Purwokerto Timur')->pluck('id')->all();
+        $penerimaPwtSelatan = Penerima::where('kecamatan', 'Purwokerto Selatan')->pluck('id')->all();
+
+        if (! empty($penerimaPwtSelatan)) {
+            $distDiajukan->penerima()->syncWithoutDetaching($penerimaPwtSelatan);
+        }
+        if (! empty($penerimaSokaraja)) {
+            $distDisalurkan->penerima()->syncWithoutDetaching($penerimaSokaraja);
+        }
+        if (! empty($penerimaPwtTimur)) {
+            $distDisetujui->penerima()->syncWithoutDetaching($penerimaPwtTimur);
+        }
+
+        $petugasIdsSokaraja = array_values(array_filter([$petugas1?->id, $petugas2?->id]));
+        $petugasIdsTimur = array_values(array_filter([$petugas2?->id, $petugas3?->id]));
+        if (! empty($petugasIdsSokaraja)) {
+            $distDisalurkan->petugas()->syncWithoutDetaching($petugasIdsSokaraja);
+            $distDiajukan->petugas()->syncWithoutDetaching([$petugasIdsSokaraja[0]]);
+        }
+        if (! empty($petugasIdsTimur)) {
+            $distDisetujui->petugas()->syncWithoutDetaching($petugasIdsTimur);
+        }
+
+        if ($petugas1) {
+            Penyaluran::firstOrCreate(
+                [
+                    'distribusi_id' => $distDisalurkan->id,
+                    'foto_bukti' => 'uploads/penyaluran/sample_bukti_sokaraja_1.svg',
+                ],
+                [
+                    'tanggal_penyaluran' => now()->subDays(2)->toDateString(),
+                    'jumlah_disalurkan' => 25,
+                    'keterangan' => 'Penyerahan bantuan tahap 1 di Balai Desa Sokaraja Tengah.',
+                    'user_id' => $petugas1->id,
+                ]
+            );
+        }
+
+        if ($petugas2 ?? $petugas1) {
+            Penyaluran::firstOrCreate(
+                [
+                    'distribusi_id' => $distDisalurkan->id,
+                    'foto_bukti' => 'uploads/penyaluran/sample_bukti_sokaraja_2.svg',
+                ],
+                [
+                    'tanggal_penyaluran' => now()->subDays(1)->toDateString(),
+                    'jumlah_disalurkan' => 25,
+                    'keterangan' => 'Penyerahan bantuan tahap 2 secara door-to-door untuk KPM lansia Desa Sokaraja Kulon.',
+                    'user_id' => ($petugas2 ?? $petugas1)->id,
+                ]
+            );
+        }
+
+        // Seeder Tambahan Komoditas Lengkap Pangan Bansos (F-06 / PBI-016)
+        if (class_exists(StokBantuanSeeder::class)) {
+            $this->call(StokBantuanSeeder::class);
+        }
     }
 }

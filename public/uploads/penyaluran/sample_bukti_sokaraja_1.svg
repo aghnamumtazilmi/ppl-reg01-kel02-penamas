@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ecfdf5"/>
+      <stop offset="100%" stop-color="#dbeafe"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="640" fill="url(#bg1)"/>
+  <rect x="48" y="48" width="864" height="544" rx="24" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+  <rect x="88" y="88" width="210" height="36" rx="18" fill="#15803d"/>
+  <text x="193" y="112" font-family="sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">BUKTI SERAH TERIMA #1</text>
+  <text x="88" y="176" font-family="sans-serif" font-size="34" font-weight="bold" fill="#18181b">Penyaluran Bantuan Pangan PENAMAS</text>
+  <text x="88" y="214" font-family="sans-serif" font-size="20" fill="#52525b">Lokasi: Balai Desa Sokaraja Tengah, Kec. Sokaraja, Kab. Banyumas</text>
+  <rect x="88" y="256" width="380" height="230" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="2"/>
+  <rect x="130" y="295" width="120" height="145" rx="10" fill="#d97706" opacity="0.85"/>
+  <text x="190" y="375" font-family="sans-serif" font-size="18" font-weight="bold" fill="#ffffff" text-anchor="middle">BERAS 5KG</text>
+  <rect x="275" y="320" width="145" height="120" rx="10" fill="#2563eb" opacity="0.85"/>
+  <text x="347" y="387" font-family="sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">PAKET SEMBAKO</text>
+  <rect x="500" y="256" width="372" height="230" rx="16" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="2"/>
+  <text x="530" y="302" font-family="sans-serif" font-size="20" font-weight="bold" fill="#15803d">Verifikasi Lapangan</text>
+  <text x="530" y="342" font-family="sans-serif" font-size="17" fill="#3f3f46">Kode Jadwal : DIST-20261120-0002</text>
+  <text x="530" y="376" font-family="sans-serif" font-size="17" fill="#3f3f46">Petugas     : Budi (Petugas Utama)</text>
+  <text x="530" y="410" font-family="sans-serif" font-size="17" fill="#3f3f46">Diserahkan  : 25 Paket Sembako A</text>
+  <text x="530" y="444" font-family="sans-serif" font-size="17" fill="#3f3f46">Status      : Diterima KPM Lengkap</text>
+  <text x="88" y="544" font-family="monospace" font-size="16" fill="#71717a">DOKUMENTASI TERVERIFIKASI • PENAMAS KAB. BANYUMAS</text>
+</svg>
